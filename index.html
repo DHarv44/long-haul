@@ -2220,7 +2220,7 @@ function bookSheet(t, L) {
   ${L.broker ? `<div class="counter"><div><b>Rate con</b> <span class="muted">posted ${fm(L.rate * (G.authority === 'own' ? 1 : G.carrierCut))} · lane avg $${laneRpm(L).toFixed(2)}/mi</span></div>${ui.counterMsg && ui.counterMsg.l === L.id ? `<div class="ls ${ui.counterMsg.ok ? 'oktext' : 'warntext'}">${esc(ui.counterMsg.text)}</div>` : ''}${L.countered ? '' : `<div class="actions">${[100, 200, 300].map(a => `<button class="btn sm" data-act="counter" data-t="${t.id}" data-l="${L.id}" data-a="${a}">Counter +${fm(a)}</button>`).join('')}</div><div class="ls">Brokers flex more on stale posts and pickups that are close. Push too hard and another carrier books it.</div>`}</div>` : ''}
   <table class="pl"><tbody><tr><td>Fuel</td><td>${fm(-fuel)}</td></tr>${pay ? `<tr><td>Driver pay</td><td>${fm(-pay)}</td></tr>` : ''}<tr><td>Maintenance</td><td>${fm(-upkeep)}</td></tr><tr class="tot"><td>Est. profit</td><td>${fm(p.net)}</td></tr></tbody></table>
   <p class="ls">Break-even for ${esc(t.name)} ~$${breakEven(t).toFixed(2)}/mi${driverOf(t) && driverOf(t).isYou ? ' (before your own pay)' : ''} · this trip all-in $${f.allIn.toFixed(2)}/mi. Ends in ${esc(cityLabel(L.d))} — ${f.reload} market for the next load.</p>
-  <div class="actions end"><button class="btn ghost" data-act="closemodal">Cancel</button><button class="btn primary" data-act="bookgo" data-t="${t.id}" data-l="${L.id}">Dispatch ${esc(t.name)}</button></div>`);
+  <div class="actions end"><button class="btn ghost" data-act="closemodal">Cancel</button><button class="btn" data-act="lbdetail" data-l="${L.id}">Load details · other trucks</button><button class="btn primary" data-act="bookgo" data-t="${t.id}" data-l="${L.id}">Dispatch ${esc(t.name)}</button></div>`);
 }
 function equipGuide() {
   return Object.entries(VEHICLES).map(([k, v]) => `<div class="guide">${rigIcon(k, v.package || (v.builtIn ? null : 'van'))}<div><b>${v.name}</b> ${v.cdl ? '<span class="tag">CDL-A</span>' : '<span class="tag ok">No CDL</span>'}<div class="ls">${esc(v.blurb)}</div><div class="ls">Trailers: ${v.trailers.map(x => esc(TRAILERS[x].name)).join(', ')}</div></div></div>`).join('')
@@ -2258,7 +2258,12 @@ function act(a, ds, el) {
     case 'citygo': select('city', +$('#citypick').value); return;
     case 'lbtoggle': lbDefaults(); ui.lb.open = !ui.lb.open; renderPanel(); return;
     case 'lbset': { const k = ds.k, v = ds.v; ui.lb[k] = ['truckId', 'dh'].includes(k) ? +v : k === 'eq' ? (v || null) : v; if (k === 'truckId' && +v === -1) ui.lb.origin = ui.lb.origin ?? G.hq; renderPanel(); return; }
-    case 'lbopen': { const L = G.loads.find(l => l.id === +ds.l); if (L) loadDetail(L); else toast({ msg: 'Another carrier just covered that load', kind: 'warn' }); return; }
+    case 'lbopen': {
+      const L = G.loads.find(l => l.id === +ds.l); if (!L) { toast({ msg: 'Another carrier just covered that load', kind: 'warn' }); return; }
+      // Searching for a specific truck: go straight to that truck's dispatch review. Load details and other trucks are one tap away.
+      const lt = lbTruck(); if (lt && trailerOk(lt, L) && brokerOk(L) && plan(lt, L).ok) bookSheet(lt, L); else loadDetail(L); return;
+    }
+    case 'lbdetail': { const L = G.loads.find(l => l.id === +ds.l); if (L) loadDetail(L); return; }
     case 'gotab': ui.tab = ds.tab; ui.sel = null; showView(); $('#view').scrollTop = 0; return;
     case 'selbiz': ui.tab = 'market'; select('biz', +ds.x); return;
     case 'buybiz': { const b = G.biz.find(x => x.id === +ds.x); if (!b) return; const r = buyBusiness(b, ds.f === '1'); if (r) { toast({ msg: r, kind: 'warn' }); return; } save(); ui.tab = 'fleet'; select(null); applyVB(); return; }
