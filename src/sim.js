@@ -86,12 +86,14 @@ function cityLabel(n) { return D.nodes[n].c ? D.nodes[n].c.label : 'Hwy junction
 const stepU = (r, i) => r.u ? r.u[i] : (r.d[i] > 0 ? [0, 1] : [1, 0]);
 function edgeAt(ei, u) { // [segment index, x, y] at fraction u along an edge
   const ed = D.edges[ei], p = ed.p, cl = ed.cl, n = p.length / 2, tg = clamp(u, 0, 1) * ed.L;
+  if (n < 2) return [0, p[0], p[1]]; // a few short connector edges are a single point
   let k = 0; while (k < n - 2 && cl[k + 1] < tg) k++;
   const sf = cl[k + 1] > cl[k] ? clamp((tg - cl[k]) / (cl[k + 1] - cl[k]), 0, 1) : 0;
   return [k, p[2 * k] + (p[2 * k + 2] - p[2 * k]) * sf, p[2 * k + 1] + (p[2 * k + 3] - p[2 * k + 1]) * sf];
 }
 function edgePts(ei, u0, u1) { // polyline from u0 to u1, in travel order
-  const p = D.edges[ei].p, [k0, x0, y0] = edgeAt(ei, u0), [k1, x1, y1] = edgeAt(ei, u1), out = [[x0, y0]];
+  const p = D.edges[ei].p; if (p.length < 4) return [[p[0], p[1]]];
+  const [k0, x0, y0] = edgeAt(ei, u0), [k1, x1, y1] = edgeAt(ei, u1), out = [[x0, y0]];
   if (u1 >= u0) for (let k = k0 + 1; k <= k1; k++) out.push([p[2 * k], p[2 * k + 1]]);
   else for (let k = k0; k > k1; k--) out.push([p[2 * k], p[2 * k + 1]]);
   out.push([x1, y1]); return out;
@@ -390,7 +392,8 @@ function hosDriveLeft(h) { return Math.max(0, Math.min(660 - h.drv, 840 - h.duty
 function setRoute(t, to, B, A = anchorOf(t)) { // A: the exact spot the truck leaves from; B: the stop it's headed to
   const same = to === t.at && (!A || !B || Math.hypot(A.x - B.x, A.y - B.y) < 0.02);
   t.route = same ? null : (A && A.ei != null) || (B && B.ei != null) ? routeVia(t.at, to, A, B) : route(t.at, to);
-  if (t.route) t.dep = A && { x: A.x, y: A.y }; t.at = null; if (!t.route) t.at = to;
+  if (t.route) { t.dep = A && { x: A.x, y: A.y }; const p0 = routePoint({ ...t.route, pos: 0 }), p1 = routePoint({ ...t.route, pos: t.route.total }); t.route.a = A ? { x: A.x, y: A.y } : { x: p0.x, y: p0.y }; t.route.b = B ? { x: B.x, y: B.y } : { x: p1.x, y: p1.y }; }
+  t.at = null; if (!t.route) t.at = to;
 }
 function stepTruck(t) {
   const h = t.hos;

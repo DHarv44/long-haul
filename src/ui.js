@@ -30,7 +30,8 @@ function showView() {
 function fitTruck(t) {
   const pts = [[t._x, t._y]];
   const add = (r, from = 0) => { for (const q of routePts(r, from)) pts.push(q); };
-  add(t.route, t.route ? t.route.pos : 0); if (t.job && t.job.loadId) { const L = loadById(t.job.loadId); if (L) { const [r, a, b] = laneRoute(L); if (!t.job.loaded) add(r); pts.push([b.x, b.y]); if (!t.job.loaded) pts.push([a.x, a.y]); } }
+  const tgm = t.route && truckGeom(t); if (tgm) for (const q of geomFrom(tgm, t.route.pos / t.route.total)) pts.push(q); else add(t.route, t.route ? t.route.pos : 0);
+  if (t.job && t.job.loadId) { const L = loadById(t.job.loadId); if (L) { const [r, a, b] = laneRoute(L); if (!t.job.loaded) add(r); pts.push([b.x, b.y]); if (!t.job.loaded) pts.push([a.x, a.y]); } }
   if (t._x == null) { const n = D.nodes[t.at]; pts[0] = [n.x, n.y]; }
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { if (x == null) continue; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const r = map().getBoundingClientRect(), card = $('#mapcard'), ch = card.hidden ? 0 : card.offsetHeight + 24;
@@ -147,6 +148,7 @@ const inYard = t => !t.route && !t.job && G.terminals.includes(t.at);
 function displayPos(t, p) {
   const r = t.route, ease = (s, w) => ({ x: s.x + (p.x - s.x) * w, y: s.y + (p.y - s.y) * w });
   if (!r) { const a = anchorOf(t); return a ? { x: a.x, y: a.y } : p; }
+  const g = truckGeom(t); if (g) { const [, x, y] = geomAt(g, r.pos / r.total); return { x, y }; } // on the real road
   const span = Math.min(0.7, r.total / 3); // just the hop between the highway and the dock
   if (t.dep && r.pos < span) return ease(t.dep, r.pos / span);
   const tg = targetOf(t); if (tg && r.total - r.pos < span) return ease(tg, (r.total - r.pos) / span);
@@ -637,7 +639,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function boot() {
-  window.__longhaul = { get G() { return G; }, get D() { return D; }, focus: (x, y, w) => focusOn(x, y, w), route: (a, b) => route(a, b) }; window.__lhIcon = rigIcon; // debug hook for testing
+  window.__longhaul = { get G() { return G; }, get D() { return D; }, focus: (x, y, w) => focusOn(x, y, w), route: (a, b) => route(a, b), pts: (r, f) => routePts(r, f), lane: L => laneRoute(L), load: id => loadById(id) }; window.__lhIcon = rigIcon; // debug hook for testing
   initData(DATA);
   buildMap(); setupMapInput();
   $('#speeds').innerHTML = SPEEDS.map((s, i) => i ? `<button data-act="speed" data-s="${i}" title="${SPEED_HINT[i]}">${SPEED_LABEL[i]}</button>` : '').join('');
