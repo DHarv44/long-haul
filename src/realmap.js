@@ -70,11 +70,7 @@ function rmInit() {
   m.on('click', e => rmClick(e));
 }
 function rmLine(coordsXY) { return { type: 'FeatureCollection', features: coordsXY.length ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coordsXY.map(([x, y]) => ll(x, y)) }, properties: {} }] : [] }; }
-function routeXY(r, fromPos = 0) {
-  const out = []; if (!r) return out;
-  for (let i = 0; i < r.e.length; i++) { if (r.cum[i + 1] < fromPos) continue; const p = D.edges[r.e[i]].p, n = p.length / 2; for (let k = 0; k < n; k++) { const kk = r.d[i] > 0 ? k : n - 1 - k; out.push([p[2 * kk], p[2 * kk + 1]]); } }
-  return out;
-}
+const routeXY = (r, fromPos = 0) => routePts(r, fromPos);
 function rmMarker(cls, html) { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; return el; }
 function rmDraw(force) {
   if (!RM.ready || !G) return;
@@ -93,7 +89,7 @@ function rmDraw(force) {
   let lk = ''; let L = null;
   if (st && st.job && st.job.loadId && !st.job.loaded) { L = loadById(st.job.loadId); if (L) lk = L.o + '-' + L.d; }
   if (ui.hoverLoad) { L = ui.hoverLoad; lk = 'h' + L.id; }
-  if (lk !== RM.laneKey || force) { RM.laneKey = lk; m.getSource('lane').setData(rmLine(lk && L ? (([a, b]) => [[a.x, a.y], ...routeXY(route(L.o, L.d)), [b.x, b.y]])([siteFor(L, 'o'), siteFor(L, 'd')]) : [])); }
+  if (lk !== RM.laneKey || force) { RM.laneKey = lk; m.getSource('lane').setData(rmLine(lk && L ? (([r, a, b]) => [[a.x, a.y], ...routeXY(r), [b.x, b.y]])(laneRoute(L)) : [])); }
   // stops: PU / DEL for the selected truck
   const stops = [];
   if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }

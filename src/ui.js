@@ -29,8 +29,8 @@ function showView() {
 }
 function fitTruck(t) {
   const pts = [[t._x, t._y]];
-  const add = r => { if (!r) return; for (let i = 0; i < r.e.length; i++) { if (r.cum[i + 1] < r.pos) continue; const p = D.edges[r.e[i]].p; for (let k = 0; k < p.length; k += 2) pts.push([p[k], p[k + 1]]); } };
-  add(t.route); if (t.job && t.job.loadId && !t.job.loaded) { const L = loadById(t.job.loadId); if (L) add(route(L.o, L.d)); }
+  const add = (r, from = 0) => { for (const q of routePts(r, from)) pts.push(q); };
+  add(t.route, t.route ? t.route.pos : 0); if (t.job && t.job.loadId) { const L = loadById(t.job.loadId); if (L) { const [r, a, b] = laneRoute(L); if (!t.job.loaded) add(r); pts.push([b.x, b.y]); if (!t.job.loaded) pts.push([a.x, a.y]); } }
   if (t._x == null) { const n = D.nodes[t.at]; pts[0] = [n.x, n.y]; }
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { if (x == null) continue; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const r = map().getBoundingClientRect(), card = $('#mapcard'), ch = card.hidden ? 0 : card.offsetHeight + 24;
@@ -130,15 +130,8 @@ function fitMap() {
   if (RM.ready) { RM.map.fitBounds([[-124.5, 25], [-67, 49]], { padding: 20, duration: 500 }); } const m = map().getBoundingClientRect(); const a = m.width / m.height; let w = 935, h = 590; if (a > w / h) w = h * a; else h = w / a; ui.vb = { x: 487 - w / 2, y: 300 - h / 2, w, h }; applyVB(); }
 function focusOn(x, y, w = 260) {
   if (RM.ready) RM.map.flyTo({ center: ALB.inv(x, y), zoom: 6 + Math.log2(260 / w), duration: 600 }); const m = map().getBoundingClientRect(), h = w * m.height / m.width; ui.vb = { x: x - w / 2, y: y - h / 2, w, h }; applyVB(); }
-function routeD(r, fromPos = 0) {
-  if (!r) return ''; let d = '';
-  for (let i = 0; i < r.e.length; i++) {
-    if (r.cum[i + 1] < fromPos) continue;
-    const p = D.edges[r.e[i]].p, n = p.length / 2;
-    for (let k = 0; k < n; k++) { const kk = r.d[i] > 0 ? k : n - 1 - k; d += (d ? 'L' : 'M') + p[2 * kk] + ' ' + p[2 * kk + 1]; }
-  }
-  return d;
-}
+function routeD(r, fromPos = 0, pre, post) { const pts = [...(pre ? [[pre.x, pre.y]] : []), ...routePts(r, fromPos), ...(post ? [[post.x, post.y]] : [])]; return pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(''); }
+const laneRoute = L => { const a = siteFor(L, 'o'), b = siteFor(L, 'd'); return [routeVia(L.o, L.d, a, b), a, b]; };
 // Trucks parked in the same city sit side by side in a row just above the spot (above the yard marker
 // when it's one of your yards) instead of being scattered around it. Returns a screen-pixel offset.
 const inYard = t => !t.route && !t.job && G.terminals.includes(t.at);
@@ -147,7 +140,7 @@ const inYard = t => !t.route && !t.job && G.terminals.includes(t.at);
 function displayPos(t, p) {
   const r = t.route, ease = (s, w) => ({ x: s.x + (p.x - s.x) * w, y: s.y + (p.y - s.y) * w });
   if (!r) { const a = anchorOf(t); return a ? { x: a.x, y: a.y } : p; }
-  const span = Math.min(8, r.total / 3);
+  const span = Math.min(0.7, r.total / 3); // just the hop between the highway and the dock
   if (t.dep && r.pos < span) return ease(t.dep, r.pos / span);
   const tg = targetOf(t); if (tg && r.total - r.pos < span) return ease(tg, (r.total - r.pos) / span);
   return p;
@@ -187,10 +180,10 @@ function drawTrucks(force) {
   // selected route
   const fid = focusTruckId(), st = fid != null && G.trucks.find(t => t.id === fid);
   drawJobs(force); if (RM.ready) rmDraw();
-  ui.gRoute.setAttribute('d', st && st.route ? routeD(st.route, st.route.pos) : '');
+  ui.gRoute.setAttribute('d', st && st.route ? routeD(st.route, st.route.pos, { x: st._x, y: st._y }, targetOf(st)) : '');
   let lane = '';
-  if (st && st.job && st.job.loadId && !st.job.loaded) { const L = loadById(st.job.loadId); if (L) lane = routeD(route(L.o, L.d)); }
-  if (ui.hoverLoad) lane = routeD(route(ui.hoverLoad.o, ui.hoverLoad.d));
+  if (st && st.job && st.job.loadId && !st.job.loaded) { const L = loadById(st.job.loadId); if (L) { const [r, a, b] = laneRoute(L); lane = routeD(r, 0, a, b); } }
+  if (ui.hoverLoad) { const [r, a, b] = laneRoute(ui.hoverLoad); lane = routeD(r, 0, a, b); }
   ui.gLane.setAttribute('d', lane);
   // Always label the selected truck's stops: pickup and delivery, with state, at any zoom.
   let stops = [];
