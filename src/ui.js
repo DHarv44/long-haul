@@ -54,11 +54,10 @@ function renderMapCard() {
     const t = G.trucks.find(t => t.id === f.id); if (!t) { ui.mapFocus = null; c.hidden = true; return; }
     const j = t.job, L = j && j.loadId ? loadById(j.loadId) : null, dr = driverOf(t), eta = etaFor(t);
     c.style.setProperty('--c', (STATUS[t.status] || STATUS.idle)[1]);
-    c.innerHTML = `<button class="mcx" data-act="closecard" aria-label="Close">×</button><h2>${esc(t.name)} <small>${dr ? esc(dr.name) : 'no driver'}</small></h2>
+    c.innerHTML = `<button class="mcx" data-act="closecard" aria-label="Close">×</button><div class="mch"><b>${esc(t.name)}</b> <span class="muted">${dr ? esc(dr.name) : 'no driver'}</span></div>
     <p class="status" style="--c:${(STATUS[t.status] || STATUS.idle)[1]}">${esc(statusText(t))}</p>
-    ${L ? `<p class="ls">${esc(L.com)} · ${esc(cityLabel(L.o))} → ${esc(cityLabel(L.d))} · ${fm(L.rate * (G.authority === 'own' ? 1 : G.carrierCut))}</p>` : ''}
-    ${eta ? `<p class="ls">ETA ${fmtAt(eta, t.route.to)} · drive left ${fmtDur(hosDriveLeft(t.hos))}</p>` : ''}
-    <div class="actions"><button class="btn primary" data-act="opentruck" data-t="${t.id}">Truck details</button><button class="btn" data-act="fittruck" data-t="${t.id}">Fit route</button></div>`;
+    ${L || eta ? `<p class="ls">${L ? `${esc(shortCity(L.o))} → ${esc(shortCity(L.d))} · ${fm(L.rate * (G.authority === 'own' ? 1 : G.carrierCut))}` : ''}${L && eta ? ' · ' : ''}${eta ? `ETA ${fmtAt(eta, t.route.to)}` : ''}</p>` : ''}
+    <div class="actions"><button class="btn sm primary" data-act="opentruck" data-t="${t.id}">Details</button>${t.route || L ? `<button class="btn sm" data-act="fittruck" data-t="${t.id}">Whole trip</button>` : ''}</div>`;
   } else {
     const n = D.nodes[f.id], open = G.loads.filter(L => L.o === f.id && L.status === 'open').length, mine = G.trucks.filter(t => t.at === f.id && !t.route);
     c.style.setProperty('--c', 'var(--accent)');
@@ -160,7 +159,7 @@ function parkedOffset(t, gap, lift) {
   if (n < 2 && !yard) return [0, 0];
   return [(i - (n - 1) / 2) * gap * 2.2, -(yard ? lift * 1.7 : lift)];
 }
-function jobsBtn() { const b = $('#jobsbtn'), j = ui.jobs || 'on'; b.textContent = { on: 'Loads', all: 'All', off: 'Off' }[j]; b.classList.toggle('on', j !== 'off'); b.title = { on: 'Showing loads your trucks can haul. Tap for all equipment.', all: 'Showing loads for all equipment. Tap to hide.', off: 'Loads hidden. Tap to show.' }[j]; $('#joblegend').hidden = j === 'off'; }
+function jobsBtn() { const b = $('#jobsbtn'), j = ui.jobs || 'on'; b.textContent = { on: 'Loads', all: 'All', off: 'Off' }[j]; b.classList.toggle('on', j !== 'off'); b.title = { on: 'Showing loads your trucks can haul. Tap for all equipment.', all: 'Showing loads for all equipment. Tap to hide.', off: 'Loads hidden. Tap to show.' }[j]; const lg = $('#joblegend'); lg.hidden = j === 'off' || !ui.legendShown; clearTimeout(ui.legendT); if (!lg.hidden) ui.legendT = setTimeout(() => { lg.hidden = true; }, 4000); }
 function drawTerminals() {
   if (!G) return; const k = ui.k || 1; let h = '';
   for (const n of G.terminals) { const nd = yardSite(n), s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/><text x="${nd.x}" y="${nd.y + 13 * k}" font-size="${8.5 * k}" text-anchor="middle" class="termlabel">YARD</text>`; }
@@ -197,7 +196,7 @@ function drawTrucks(force) {
   let stops = [];
   if (st && st.job) {
     const L = st.job.loadId && loadById(st.job.loadId);
-    if (L && !st.job.loaded) stops.push([L.o, 'PU']);
+    if (L && !st.job.loaded && st.route) stops.push([L.o, 'PU']);
     if (L) stops.push([L.d, 'DEL']); else if (st.route) stops.push([st.route.to, 'TO']);
   }
   const sk = stops.map(s => s.join()).join('|') + ':' + (ui.k || 1).toFixed(3);
@@ -228,6 +227,8 @@ function setupMapInput() {
 // selected); 'All' shows every equipment type. Green: pays at or above the lane average. Purple: tendered to you.
 function mapJobs() {
   const fid = focusTruckId(), st = fid != null && G.trucks.find(t => t.id === fid), all = ui.jobs === 'all';
+  if (st && !(canDispatch(st) && canHaul(st))) return []; // a busy truck: its own trip is what matters
+  if (st) return G.loads.filter(L => L.status === 'open' && (all || trailerOk(st, L)) && cdist(st.at, L.o) <= 250);
   const can = st ? L => trailerOk(st, L) : (() => { const eq = new Set(); for (const t of G.trucks) for (const k in CARGO) if (trailerOk(t, { type: k, miles: 0, dropHook: true }) || trailerOk(t, { type: k, miles: 0, dropHook: false })) eq.add(k); return L => eq.has(L.type); })();
   return G.loads.filter(L => L.status === 'open' && (all || L.contractId || can(L)));
 }
@@ -241,6 +242,7 @@ function drawJobs(force) {
   if (!G || !onMap()) return; const now = performance.now();
   if (!force && now - (ui.jobsAt || 0) < 1000) return; // at most once a second
   ui.gJobs.style.setProperty('--jk', (ui.k || 1) + 'px'); // dot size tracks zoom via CSS, no rebuild
+  ui.gJobs.style.display = (ui.k || 1) > 0.9 && focusTruckId() == null ? 'none' : ''; // zoomed way out: just trucks
   const key = jobsKey(), show = ui.jobs !== 'off'; if (key === ui.jobsKeyS && (!show || ui.gJobs.childElementCount)) return; ui.jobsAt = now; ui.jobsKeyS = key;
   ui.gJobs.innerHTML = show ? mapJobs().map(L => { const s = siteFor(L, 'o'); return `<circle cx="${s.x.toFixed(2)}" cy="${s.y.toFixed(2)}" class="job ${jobKind(L)}"/>`; }).join('') : '';
   if (RM.ready) rmJobs(true);
@@ -648,7 +650,7 @@ function boot() {
   document.addEventListener('pointerover', e => { const el = e.target.closest('[data-hover]'); const L = el && G && G.loads.find(l => l.id === +el.dataset.hover); if ((L || null) !== (ui.hoverLoad || null)) { ui.hoverLoad = L || null; drawTrucks(); } });
   document.addEventListener('keydown', e => { if (!G || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); if (G.speed) setSpeed(0); else setSpeed(G.prevSpeed || 1); } else if (/^[1-5]$/.test(e.key)) setSpeed(+e.key); else if (e.key === 'Escape') { ui.move = null; if (onMap()) { ui.mapFocus = null; renderMapCard(); drawTrucks(true); } else select(null); } else if (e.key === 'm') { ui.tab = onMap() ? (ui.prevTab || 'fleet') : (ui.prevTab = ui.tab, 'map'); showView(); } });
   $('#fit').onclick = fitMap;
-  $('#jobsbtn').onclick = () => { ui.jobs = { on: 'all', all: 'off', off: 'on' }[ui.jobs || 'on']; jobsBtn(); drawJobs(true); };
+  $('#jobsbtn').onclick = () => { ui.jobs = { on: 'all', all: 'off', off: 'on' }[ui.jobs || 'on']; ui.legendShown = true; jobsBtn(); drawJobs(true); };
   ui.jobs = 'on'; jobsBtn(); $('#zin').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomIn(); const r = map().getBoundingClientRect(); zoomAt(1.5, r.left + r.width / 2, r.top + r.height / 2); }; $('#zout').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomOut(); const r = map().getBoundingClientRect(); zoomAt(1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);

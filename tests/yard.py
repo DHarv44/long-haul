@@ -28,7 +28,7 @@ async def run(b, real):
         print('real: truck centers', [(round(x['x'] + x['width'] / 2), round(x['y'] + x['height'] / 2)) for x in boxes], 'yard', (round(yard['x'] + yard['width'] / 2), round(yard['y'])))
         await pg.locator('.rmtruck').nth(1).click(); await pg.wait_for_timeout(300)
         print('  tap truck 2 ->', (await pg.locator('#mapcard').inner_text())[:20].replace('\n', ' '))
-        await pg.click('[data-act=fittruck]'); await pg.wait_for_timeout(1200)
+        await pg.wait_for_timeout(300)  # idle truck: no Whole trip button
     else:
         await pg.click('[data-act=closenote]')
         await pg.evaluate("(()=>{const t=__longhaul.G.trucks[0];__longhaul.focus(t._x,t._y,60)})()"); await pg.wait_for_timeout(500)

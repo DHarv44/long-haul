@@ -46,8 +46,8 @@ main{flex:1;position:relative;min-height:0}
 #view{position:absolute;inset:0;overflow-y:auto;padding:14px max(16px,calc((100% - 1240px)/2)) 60px}
 #mapwrap{position:absolute;inset:0;background:var(--water)}
 [hidden]{display:none!important}
-#mapcard{position:absolute;left:12px;bottom:12px;width:min(400px,calc(100% - 24px));background:var(--bg);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px #0004;border-top:4px solid var(--c,var(--accent))}
-#mapcard h2{font-size:18px}.mcx{position:absolute;right:6px;top:4px;background:none;border:0;font-size:22px;color:var(--muted);cursor:pointer;width:40px;height:40px}
+#mapcard{position:absolute;left:10px;bottom:10px;width:min(400px,calc(100% - 20px));background:var(--bg);border-radius:12px;padding:8px 12px 10px;box-shadow:0 6px 24px #0004;border-top:4px solid var(--c,var(--accent))}
+#mapcard h2{font-size:18px}.mch{font-size:15px;padding-right:34px}.mch b{font-weight:800}#mapcard .status{margin:2px 0;font-size:14px}#mapcard .ls{margin:2px 0 0;font-size:12.5px}#mapcard .actions{margin-top:8px;gap:8px}.mcx{position:absolute;right:6px;top:4px;background:none;border:0;font-size:22px;color:var(--muted);cursor:pointer;width:40px;height:40px}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .water{fill:var(--water)}.land{fill:var(--land);stroke:var(--border);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .borders{fill:none;stroke:var(--border);stroke-width:.8;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
@@ -76,6 +76,8 @@ main{flex:1;position:relative;min-height:0}
 .toast{pointer-events:auto;background:var(--bg);border-left:5px solid var(--s-idle);border-radius:8px;padding:8px 12px;box-shadow:0 4px 14px #0003;font-size:13.5px;cursor:pointer;transition:opacity .4s,transform .4s}
 .toast.good{border-color:var(--good)}.toast.bad{border-color:var(--bad)}.toast.warn{border-color:var(--warn)}.toast.out{opacity:0;transform:translateY(-6px)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+body.mapmode .toast:not(:first-child){display:none}body.mapmode .toast{font-size:12.5px;padding:5px 10px}
+.z-lo .rmpin{display:none}.z-lo .rmterm{font-size:0;gap:0;padding:2px}
 #tabs{display:flex;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(8px,calc((100% - 1240px)/2))}
 #tabs button{flex:0 1 auto;background:none;border:0;padding:12px 16px;min-height:46px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;display:flex;align-items:center;gap:6px}
 #tabs .maptab{margin-left:auto}#tabs svg{width:18px;height:18px}
@@ -214,8 +216,8 @@ table.kv td:first-child{color:var(--muted);width:30%}table.kv td{text-align:left
 .rmtruck{width:24px;height:24px;border-radius:50%;border:2px solid #fff;color:#fff;font:800 12px/20px Overpass,system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px #0006;cursor:pointer}
 .rmtruck.sel{box-shadow:0 0 0 6px rgba(31,95,208,.35),0 1px 4px #0006;width:28px;height:28px;line-height:24px}
 .rmstop{display:flex;align-items:center;gap:6px;pointer-events:none}.rmstop i{width:14px;height:14px;border-radius:50%;background:#1f5fd0;border:2px solid #fff;box-shadow:0 1px 3px #0006}
-.rmstop b{font:800 13px Overpass,system-ui,sans-serif;color:#111;background:#fff;padding:2px 7px;border-radius:6px;box-shadow:0 1px 3px #0004;white-space:nowrap}
-.rmterm{display:flex;align-items:center;gap:5px;background:var(--accent);color:#fff;border:2px solid #fff;border-radius:6px;padding:1px 7px 1px 4px;font:800 10.5px/16px Overpass,system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 1px 4px #0006;pointer-events:none}.rmterm i{width:8px;height:8px;background:#fff;border-radius:2px}
+.rmstop b{font:800 11.5px Overpass,system-ui,sans-serif;color:#111;background:#fff;padding:2px 7px;border-radius:6px;box-shadow:0 1px 3px #0004;white-space:nowrap}
+.rmterm{display:flex;align-items:center;gap:4px;background:var(--accent);color:#fff;border:1.5px solid #fff;border-radius:5px;padding:0 5px 0 3px;font:800 9.5px/14px Overpass,system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 1px 4px #0006;pointer-events:none}.rmterm i{width:8px;height:8px;background:#fff;border-radius:2px}
 #mapnote{z-index:3;position:absolute;left:10px;right:60px;top:10px;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:10px;padding:8px 34px 8px 12px;font-size:12.5px;box-shadow:0 2px 8px #0003}
 #mapnote button{position:absolute;right:4px;top:2px;background:none;border:0;font-size:20px;color:var(--muted);cursor:pointer;width:32px;height:32px}
 #mapnote[hidden]{display:none}
@@ -287,7 +289,7 @@ table.kv td:first-child{color:var(--muted);width:30%}table.kv td{text-align:left
  .subtabs{top:-12px}.vcta .btn{flex:1}.pager .muted{display:none}
  #legend{display:none}
  #toasts{top:auto;bottom:10px;left:10px;transform:none;width:calc(100% - 20px)}
- body.mapmode #toasts{bottom:auto;top:104px}
+ body.mapmode #toasts{bottom:auto;top:104px;left:10px;width:calc(100% - 70px)}
 }
 </style>
 </head>
@@ -1735,7 +1737,7 @@ function rmInit() {
     m.addLayer({ id: 'jobs', type: 'circle', source: 'jobs', paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.5, 7, 4.5, 11, 7],
       'circle-color': ['match', ['get', 'k'], 'good', '#1b9e5a', 'contract', '#8a4fd6', '#8a94a0'],
-      'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 9, 1.5], 'circle-opacity': 0.92 } });
+      'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 9, 1.5], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0, 6, 0.9] } });
     m.addSource('route', { type: 'geojson', data: emptyFC });
     m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1f5fd0', 'line-width': 5, 'line-opacity': 0.85 } });
     m.addSource('storms', { type: 'geojson', data: emptyFC });
@@ -1745,6 +1747,7 @@ function rmInit() {
     if (ui.pendingFit) { const f = ui.pendingFit; ui.pendingFit = null; f(); }
   });
   m.on('click', e => rmClick(e));
+  const zc = () => el.classList.toggle('z-lo', m.getZoom() < 8); m.on('zoom', zc); zc(); // other trucks' PU/DEL pins only up close
 }
 function rmLine(coordsXY) { return { type: 'FeatureCollection', features: coordsXY.length ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coordsXY.map(([x, y]) => ll(x, y)) }, properties: {} }] : [] }; }
 const routeXY = (r, fromPos = 0) => routePts(r, fromPos);
@@ -1769,17 +1772,17 @@ function rmDraw(force) {
   if (lk !== RM.laneKey || force) { RM.laneKey = lk; m.getSource('lane').setData(rmLine(lk && L ? (([r, a, b]) => [[a.x, a.y], ...routeXY(r), [b.x, b.y]])(laneRoute(L)) : [])); }
   // stops: PU / DEL for the selected truck
   const stops = [];
-  if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }
+  if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded && st.route) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }
   const sk = stops.map(s => s[0] + s[1] + (s[2] ? s[2].x.toFixed(3) + s[2].y.toFixed(3) : '')).join('|');
   if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag, s]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll((s || D.nodes[n]).x, (s || D.nodes[n]).y)).addTo(m)); }
   // every truck's shipper and receiver (the selected truck's are labeled above)
   const pins = [];
-  G.trucks.forEach((t, i) => { if (t.id === fid || !t.job || t.job.type !== 'load') return; const PL = loadById(t.job.loadId); if (!PL) return; if (!t.job.loaded) pins.push([siteFor(PL, 'o'), `PU ${i + 1}`, '']); pins.push([siteFor(PL, 'd'), `DEL ${i + 1}`, 'del']); });
+  if (fid == null) G.trucks.forEach((t, i) => { if (!t.job || t.job.type !== 'load') return; const PL = loadById(t.job.loadId); if (!PL) return; if (!t.job.loaded && t.route) pins.push([siteFor(PL, 'o'), `PU ${i + 1}`, '']); pins.push([siteFor(PL, 'd'), `DEL ${i + 1}`, 'del']); });
   const pk = pins.map(p => p[1] + p[0].x.toFixed(3)).join('|');
   if (pk !== RM.pinKey || force) { RM.pinKey = pk; (RM.pins || []).forEach(x => x.remove()); RM.pins = pins.map(([s, txt, cls]) => new maplibregl.Marker({ element: rmMarker('rmpin ' + cls, txt), anchor: 'bottom', offset: [0, -4] }).setLngLat(ll(s.x, s.y)).addTo(m)); }
   rmJobs();
   const tk = G.terminals.join();
-  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', `<i></i>YARD${y.road ? ' · ' + esc(y.road) : ''}`) }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
+  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', '<i></i>YARD') }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
 }
 function rmJobs(force) {
@@ -1866,11 +1869,10 @@ function renderMapCard() {
     const t = G.trucks.find(t => t.id === f.id); if (!t) { ui.mapFocus = null; c.hidden = true; return; }
     const j = t.job, L = j && j.loadId ? loadById(j.loadId) : null, dr = driverOf(t), eta = etaFor(t);
     c.style.setProperty('--c', (STATUS[t.status] || STATUS.idle)[1]);
-    c.innerHTML = `<button class="mcx" data-act="closecard" aria-label="Close">×</button><h2>${esc(t.name)} <small>${dr ? esc(dr.name) : 'no driver'}</small></h2>
+    c.innerHTML = `<button class="mcx" data-act="closecard" aria-label="Close">×</button><div class="mch"><b>${esc(t.name)}</b> <span class="muted">${dr ? esc(dr.name) : 'no driver'}</span></div>
     <p class="status" style="--c:${(STATUS[t.status] || STATUS.idle)[1]}">${esc(statusText(t))}</p>
-    ${L ? `<p class="ls">${esc(L.com)} · ${esc(cityLabel(L.o))} → ${esc(cityLabel(L.d))} · ${fm(L.rate * (G.authority === 'own' ? 1 : G.carrierCut))}</p>` : ''}
-    ${eta ? `<p class="ls">ETA ${fmtAt(eta, t.route.to)} · drive left ${fmtDur(hosDriveLeft(t.hos))}</p>` : ''}
-    <div class="actions"><button class="btn primary" data-act="opentruck" data-t="${t.id}">Truck details</button><button class="btn" data-act="fittruck" data-t="${t.id}">Fit route</button></div>`;
+    ${L || eta ? `<p class="ls">${L ? `${esc(shortCity(L.o))} → ${esc(shortCity(L.d))} · ${fm(L.rate * (G.authority === 'own' ? 1 : G.carrierCut))}` : ''}${L && eta ? ' · ' : ''}${eta ? `ETA ${fmtAt(eta, t.route.to)}` : ''}</p>` : ''}
+    <div class="actions"><button class="btn sm primary" data-act="opentruck" data-t="${t.id}">Details</button>${t.route || L ? `<button class="btn sm" data-act="fittruck" data-t="${t.id}">Whole trip</button>` : ''}</div>`;
   } else {
     const n = D.nodes[f.id], open = G.loads.filter(L => L.o === f.id && L.status === 'open').length, mine = G.trucks.filter(t => t.at === f.id && !t.route);
     c.style.setProperty('--c', 'var(--accent)');
@@ -1972,7 +1974,7 @@ function parkedOffset(t, gap, lift) {
   if (n < 2 && !yard) return [0, 0];
   return [(i - (n - 1) / 2) * gap * 2.2, -(yard ? lift * 1.7 : lift)];
 }
-function jobsBtn() { const b = $('#jobsbtn'), j = ui.jobs || 'on'; b.textContent = { on: 'Loads', all: 'All', off: 'Off' }[j]; b.classList.toggle('on', j !== 'off'); b.title = { on: 'Showing loads your trucks can haul. Tap for all equipment.', all: 'Showing loads for all equipment. Tap to hide.', off: 'Loads hidden. Tap to show.' }[j]; $('#joblegend').hidden = j === 'off'; }
+function jobsBtn() { const b = $('#jobsbtn'), j = ui.jobs || 'on'; b.textContent = { on: 'Loads', all: 'All', off: 'Off' }[j]; b.classList.toggle('on', j !== 'off'); b.title = { on: 'Showing loads your trucks can haul. Tap for all equipment.', all: 'Showing loads for all equipment. Tap to hide.', off: 'Loads hidden. Tap to show.' }[j]; const lg = $('#joblegend'); lg.hidden = j === 'off' || !ui.legendShown; clearTimeout(ui.legendT); if (!lg.hidden) ui.legendT = setTimeout(() => { lg.hidden = true; }, 4000); }
 function drawTerminals() {
   if (!G) return; const k = ui.k || 1; let h = '';
   for (const n of G.terminals) { const nd = yardSite(n), s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/><text x="${nd.x}" y="${nd.y + 13 * k}" font-size="${8.5 * k}" text-anchor="middle" class="termlabel">YARD</text>`; }
@@ -2009,7 +2011,7 @@ function drawTrucks(force) {
   let stops = [];
   if (st && st.job) {
     const L = st.job.loadId && loadById(st.job.loadId);
-    if (L && !st.job.loaded) stops.push([L.o, 'PU']);
+    if (L && !st.job.loaded && st.route) stops.push([L.o, 'PU']);
     if (L) stops.push([L.d, 'DEL']); else if (st.route) stops.push([st.route.to, 'TO']);
   }
   const sk = stops.map(s => s.join()).join('|') + ':' + (ui.k || 1).toFixed(3);
@@ -2040,6 +2042,8 @@ function setupMapInput() {
 // selected); 'All' shows every equipment type. Green: pays at or above the lane average. Purple: tendered to you.
 function mapJobs() {
   const fid = focusTruckId(), st = fid != null && G.trucks.find(t => t.id === fid), all = ui.jobs === 'all';
+  if (st && !(canDispatch(st) && canHaul(st))) return []; // a busy truck: its own trip is what matters
+  if (st) return G.loads.filter(L => L.status === 'open' && (all || trailerOk(st, L)) && cdist(st.at, L.o) <= 250);
   const can = st ? L => trailerOk(st, L) : (() => { const eq = new Set(); for (const t of G.trucks) for (const k in CARGO) if (trailerOk(t, { type: k, miles: 0, dropHook: true }) || trailerOk(t, { type: k, miles: 0, dropHook: false })) eq.add(k); return L => eq.has(L.type); })();
   return G.loads.filter(L => L.status === 'open' && (all || L.contractId || can(L)));
 }
@@ -2053,6 +2057,7 @@ function drawJobs(force) {
   if (!G || !onMap()) return; const now = performance.now();
   if (!force && now - (ui.jobsAt || 0) < 1000) return; // at most once a second
   ui.gJobs.style.setProperty('--jk', (ui.k || 1) + 'px'); // dot size tracks zoom via CSS, no rebuild
+  ui.gJobs.style.display = (ui.k || 1) > 0.9 && focusTruckId() == null ? 'none' : ''; // zoomed way out: just trucks
   const key = jobsKey(), show = ui.jobs !== 'off'; if (key === ui.jobsKeyS && (!show || ui.gJobs.childElementCount)) return; ui.jobsAt = now; ui.jobsKeyS = key;
   ui.gJobs.innerHTML = show ? mapJobs().map(L => { const s = siteFor(L, 'o'); return `<circle cx="${s.x.toFixed(2)}" cy="${s.y.toFixed(2)}" class="job ${jobKind(L)}"/>`; }).join('') : '';
   if (RM.ready) rmJobs(true);
@@ -2634,7 +2639,7 @@ function boot() {
   document.addEventListener('pointerover', e => { const el = e.target.closest('[data-hover]'); const L = el && G && G.loads.find(l => l.id === +el.dataset.hover); if ((L || null) !== (ui.hoverLoad || null)) { ui.hoverLoad = L || null; drawTrucks(); } });
   document.addEventListener('keydown', e => { if (!G || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); if (G.speed) setSpeed(0); else setSpeed(G.prevSpeed || 1); } else if (/^[1-5]$/.test(e.key)) setSpeed(+e.key); else if (e.key === 'Escape') { ui.move = null; if (onMap()) { ui.mapFocus = null; renderMapCard(); drawTrucks(true); } else select(null); } else if (e.key === 'm') { ui.tab = onMap() ? (ui.prevTab || 'fleet') : (ui.prevTab = ui.tab, 'map'); showView(); } });
   $('#fit').onclick = fitMap;
-  $('#jobsbtn').onclick = () => { ui.jobs = { on: 'all', all: 'off', off: 'on' }[ui.jobs || 'on']; jobsBtn(); drawJobs(true); };
+  $('#jobsbtn').onclick = () => { ui.jobs = { on: 'all', all: 'off', off: 'on' }[ui.jobs || 'on']; ui.legendShown = true; jobsBtn(); drawJobs(true); };
   ui.jobs = 'on'; jobsBtn(); $('#zin').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomIn(); const r = map().getBoundingClientRect(); zoomAt(1.5, r.left + r.width / 2, r.top + r.height / 2); }; $('#zout').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomOut(); const r = map().getBoundingClientRect(); zoomAt(1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);

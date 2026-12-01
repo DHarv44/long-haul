@@ -58,7 +58,7 @@ function rmInit() {
     m.addLayer({ id: 'jobs', type: 'circle', source: 'jobs', paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.5, 7, 4.5, 11, 7],
       'circle-color': ['match', ['get', 'k'], 'good', '#1b9e5a', 'contract', '#8a4fd6', '#8a94a0'],
-      'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 9, 1.5], 'circle-opacity': 0.92 } });
+      'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 9, 1.5], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0, 6, 0.9] } });
     m.addSource('route', { type: 'geojson', data: emptyFC });
     m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1f5fd0', 'line-width': 5, 'line-opacity': 0.85 } });
     m.addSource('storms', { type: 'geojson', data: emptyFC });
@@ -68,6 +68,7 @@ function rmInit() {
     if (ui.pendingFit) { const f = ui.pendingFit; ui.pendingFit = null; f(); }
   });
   m.on('click', e => rmClick(e));
+  const zc = () => el.classList.toggle('z-lo', m.getZoom() < 8); m.on('zoom', zc); zc(); // other trucks' PU/DEL pins only up close
 }
 function rmLine(coordsXY) { return { type: 'FeatureCollection', features: coordsXY.length ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coordsXY.map(([x, y]) => ll(x, y)) }, properties: {} }] : [] }; }
 const routeXY = (r, fromPos = 0) => routePts(r, fromPos);
@@ -92,17 +93,17 @@ function rmDraw(force) {
   if (lk !== RM.laneKey || force) { RM.laneKey = lk; m.getSource('lane').setData(rmLine(lk && L ? (([r, a, b]) => [[a.x, a.y], ...routeXY(r), [b.x, b.y]])(laneRoute(L)) : [])); }
   // stops: PU / DEL for the selected truck
   const stops = [];
-  if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }
+  if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded && st.route) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }
   const sk = stops.map(s => s[0] + s[1] + (s[2] ? s[2].x.toFixed(3) + s[2].y.toFixed(3) : '')).join('|');
   if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag, s]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll((s || D.nodes[n]).x, (s || D.nodes[n]).y)).addTo(m)); }
   // every truck's shipper and receiver (the selected truck's are labeled above)
   const pins = [];
-  G.trucks.forEach((t, i) => { if (t.id === fid || !t.job || t.job.type !== 'load') return; const PL = loadById(t.job.loadId); if (!PL) return; if (!t.job.loaded) pins.push([siteFor(PL, 'o'), `PU ${i + 1}`, '']); pins.push([siteFor(PL, 'd'), `DEL ${i + 1}`, 'del']); });
+  if (fid == null) G.trucks.forEach((t, i) => { if (!t.job || t.job.type !== 'load') return; const PL = loadById(t.job.loadId); if (!PL) return; if (!t.job.loaded && t.route) pins.push([siteFor(PL, 'o'), `PU ${i + 1}`, '']); pins.push([siteFor(PL, 'd'), `DEL ${i + 1}`, 'del']); });
   const pk = pins.map(p => p[1] + p[0].x.toFixed(3)).join('|');
   if (pk !== RM.pinKey || force) { RM.pinKey = pk; (RM.pins || []).forEach(x => x.remove()); RM.pins = pins.map(([s, txt, cls]) => new maplibregl.Marker({ element: rmMarker('rmpin ' + cls, txt), anchor: 'bottom', offset: [0, -4] }).setLngLat(ll(s.x, s.y)).addTo(m)); }
   rmJobs();
   const tk = G.terminals.join();
-  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', `<i></i>YARD${y.road ? ' · ' + esc(y.road) : ''}`) }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
+  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', '<i></i>YARD') }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
 }
 function rmJobs(force) {
