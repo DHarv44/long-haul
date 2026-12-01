@@ -57,7 +57,7 @@ main{flex:1;position:relative;min-height:0}
 .lane{fill:none;stroke:var(--route);stroke-width:3;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.55}
 .city{fill:var(--ink)}.clabel{fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .stopdot{fill:var(--route);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.stoplabel{fill:var(--ink);font-weight:800;paint-order:stroke;stroke:var(--land);stroke-width:4px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.term{fill:var(--accent);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.term{fill:var(--accent);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}.termlabel{fill:var(--accent);font-weight:800;letter-spacing:.06em;paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round}
 .tk{stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke}.halo{fill:var(--route);opacity:.22}
 .tnum{fill:#fff;font-weight:800;text-anchor:middle;pointer-events:none}
 .slabel{fill:var(--storm);font-weight:800;text-anchor:middle;paint-order:stroke;stroke:var(--land);stroke-width:3px;vector-effect:non-scaling-stroke;opacity:.9}
@@ -209,7 +209,7 @@ table.kv td:first-child{color:var(--muted);width:30%}table.kv td{text-align:left
 .rmtruck.sel{box-shadow:0 0 0 6px rgba(31,95,208,.35),0 1px 4px #0006;width:28px;height:28px;line-height:24px}
 .rmstop{display:flex;align-items:center;gap:6px;pointer-events:none}.rmstop i{width:14px;height:14px;border-radius:50%;background:#1f5fd0;border:2px solid #fff;box-shadow:0 1px 3px #0006}
 .rmstop b{font:800 13px Overpass,system-ui,sans-serif;color:#111;background:#fff;padding:2px 7px;border-radius:6px;box-shadow:0 1px 3px #0004;white-space:nowrap}
-.rmterm{width:14px;height:14px;background:var(--accent);border:2px solid #fff;border-radius:3px;box-shadow:0 1px 3px #0006}
+.rmterm{display:flex;align-items:center;gap:5px;background:var(--accent);color:#fff;border:2px solid #fff;border-radius:6px;padding:1px 7px 1px 4px;font:800 10.5px/16px Overpass,system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 1px 4px #0006;pointer-events:none}.rmterm i{width:8px;height:8px;background:#fff;border-radius:2px}
 #mapnote{position:absolute;left:10px;right:60px;top:10px;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:10px;padding:8px 34px 8px 12px;font-size:12.5px;box-shadow:0 2px 8px #0003}
 #mapnote button{position:absolute;right:4px;top:2px;background:none;border:0;font-size:20px;color:var(--muted);cursor:pointer;width:32px;height:32px}
 #mapnote[hidden]{display:none}
@@ -1585,9 +1585,9 @@ function rmDraw(force) {
   G.trucks.forEach((t, i) => {
     if (t._x == null) return; ids.add(t.id);
     let mk = RM.trucks[t.id];
-    if (!mk) { mk = new maplibregl.Marker({ element: rmMarker('rmtruck', '') }).setLngLat(ll(t._x, t._y)).addTo(m); RM.trucks[t.id] = mk; }
-    mk.setLngLat(ll(t._x, t._y));
-    const el = mk.getElement(); el.textContent = String(i + 1); el.style.background = (STATUS[t.status] || STATUS.idle)[1]; el.classList.toggle('sel', fid === t.id);
+    if (!mk) { mk = new maplibregl.Marker({ element: rmMarker('rmtruck', '') }).setLngLat(ll(t._x, t._y)).addTo(m); mk.getElement().dataset.id = t.id; RM.trucks[t.id] = mk; }
+    mk.setLngLat(ll(t._x, t._y)).setOffset(parkedOffset(t, 13, 16));
+    const el = mk.getElement(); el.textContent = String(i + 1); el.title = `${t.name} · ${(STATUS[t.status] || STATUS.idle)[0]}`; el.style.background = (STATUS[t.status] || STATUS.idle)[1]; el.classList.toggle('sel', fid === t.id);
   });
   for (const id in RM.trucks) if (!ids.has(+id)) { RM.trucks[id].remove(); delete RM.trucks[id]; }
   const st = fid != null && G.trucks.find(t => t.id === fid);
@@ -1603,10 +1603,12 @@ function rmDraw(force) {
   const sk = stops.map(s => s.join()).join('|');
   if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
   const tk = G.terminals.join();
-  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => new maplibregl.Marker({ element: rmMarker('rmterm', '') }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
+  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => new maplibregl.Marker({ element: rmMarker('rmterm', '<i></i>YARD') }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
 }
 function rmClick(e) {
+  const hit = e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.rmtruck');
+  if (hit && !ui.move) { ui.mapFocus = { kind: 'truck', id: +hit.dataset.id }; renderMapCard(); drawTrucks(true); return; }
   const m = RM.map, pt = e.point; let best = null, bd = 26;
   for (const t of G.trucks) { if (t._x == null) continue; const q = m.project(ll(t._x, t._y)), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = ['truck', t.id]; } }
   if (best && !ui.move) { ui.mapFocus = { kind: 'truck', id: best[1] }; renderMapCard(); drawTrucks(true); return; }
@@ -1764,9 +1766,18 @@ function routeD(r, fromPos = 0) {
   }
   return d;
 }
+// Trucks parked in the same city sit side by side in a row just above the spot (above the yard marker
+// when it's one of your yards) instead of being scattered around it. Returns a screen-pixel offset.
+function parkedOffset(t, gap, lift) {
+  if (t.route) return [0, 0];
+  const same = G.trucks.filter(o => !o.route && o.at === t.at), n = same.length, i = same.indexOf(t);
+  const yard = G.terminals.includes(t.at);
+  if (n < 2 && !yard) return [0, 0];
+  return [(i - (n - 1) / 2) * gap * 2.2, -(yard ? lift * 1.7 : lift)];
+}
 function drawTerminals() {
   if (!G) return; const k = ui.k || 1; let h = '';
-  for (const n of G.terminals) { const nd = D.nodes[n], s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/>`; }
+  for (const n of G.terminals) { const nd = D.nodes[n], s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/><text x="${nd.x}" y="${nd.y + 13 * k}" font-size="${8.5 * k}" text-anchor="middle" class="termlabel">YARD</text>`; }
   ui.gTerm.innerHTML = h;
 }
 function drawTrucks(force) {
@@ -1778,10 +1789,9 @@ function drawTrucks(force) {
     let p;
     if (t.route) { const r = t.route, save = r.pos; if (t.status === 'loaded' || t.status === 'deadhead' || t.status === 'moving' || t.status === 'home') r.pos = Math.min(r.total, r.pos + (t._mi || 1) * frac); p = routePoint(r); r.pos = save; }
     if (!p) { const n = D.nodes[t.at != null ? t.at : G.hq]; p = { x: n.x, y: n.y }; }
-    // fan out trucks parked at the same city
-    if (!t.route) { const same = G.trucks.filter(o => !o.route && o.at === t.at); if (same.length > 1) { const i = same.indexOf(t), a = i / same.length * 6.283; p = { x: p.x + Math.cos(a) * 6 * k, y: p.y + Math.sin(a) * 6 * k }; } }
-    t._x = p.x; t._y = p.y;
-    el.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+    t._x = p.x; t._y = p.y; // true position; parked trucks are only nudged on screen below
+    const [ox, oy] = parkedOffset(t, 12, 12); // in screen px, converted to map units
+    el.setAttribute('transform', `translate(${(p.x + ox * k).toFixed(2)} ${(p.y + oy * k).toFixed(2)})`);
     const sel = focusTruckId() === t.id;
     const [c1, c2, c3] = el.children;
     c1.setAttribute('r', (sel ? 11 : 0) * k); c2.setAttribute('r', (sel ? 6.5 : 5.2) * k); c2.style.fill = (STATUS[t.status] || STATUS.idle)[1];
@@ -1829,7 +1839,7 @@ function setupMapInput() {
 function tapMap(cx, cy) {
   const p = toMap(cx, cy), k = pxk();
   let bt = null, bd = 16 * k;
-  for (const t of G.trucks) { const d = Math.hypot(t._x - p.x, t._y - p.y); if (d < bd) { bd = d; bt = t; } }
+  for (const t of G.trucks) { const [ox, oy] = parkedOffset(t, 12, 12), d = Math.hypot(t._x + ox * k - p.x, t._y + oy * k - p.y); if (d < bd) { bd = d; bt = t; } }
   if (bt && !ui.move) { ui.mapFocus = { kind: 'truck', id: bt.id }; renderMapCard(); drawTrucks(true); return; }
   let bc = null; bd = 18 * k;
   for (const ci of D.cities) { const n = D.nodes[ci], d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; bc = ci; } }

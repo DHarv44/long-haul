@@ -77,9 +77,9 @@ function rmDraw(force) {
   G.trucks.forEach((t, i) => {
     if (t._x == null) return; ids.add(t.id);
     let mk = RM.trucks[t.id];
-    if (!mk) { mk = new maplibregl.Marker({ element: rmMarker('rmtruck', '') }).setLngLat(ll(t._x, t._y)).addTo(m); RM.trucks[t.id] = mk; }
-    mk.setLngLat(ll(t._x, t._y));
-    const el = mk.getElement(); el.textContent = String(i + 1); el.style.background = (STATUS[t.status] || STATUS.idle)[1]; el.classList.toggle('sel', fid === t.id);
+    if (!mk) { mk = new maplibregl.Marker({ element: rmMarker('rmtruck', '') }).setLngLat(ll(t._x, t._y)).addTo(m); mk.getElement().dataset.id = t.id; RM.trucks[t.id] = mk; }
+    mk.setLngLat(ll(t._x, t._y)).setOffset(parkedOffset(t, 13, 16));
+    const el = mk.getElement(); el.textContent = String(i + 1); el.title = `${t.name} · ${(STATUS[t.status] || STATUS.idle)[0]}`; el.style.background = (STATUS[t.status] || STATUS.idle)[1]; el.classList.toggle('sel', fid === t.id);
   });
   for (const id in RM.trucks) if (!ids.has(+id)) { RM.trucks[id].remove(); delete RM.trucks[id]; }
   const st = fid != null && G.trucks.find(t => t.id === fid);
@@ -95,10 +95,12 @@ function rmDraw(force) {
   const sk = stops.map(s => s.join()).join('|');
   if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
   const tk = G.terminals.join();
-  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => new maplibregl.Marker({ element: rmMarker('rmterm', '') }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
+  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => new maplibregl.Marker({ element: rmMarker('rmterm', '<i></i>YARD') }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
 }
 function rmClick(e) {
+  const hit = e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.rmtruck');
+  if (hit && !ui.move) { ui.mapFocus = { kind: 'truck', id: +hit.dataset.id }; renderMapCard(); drawTrucks(true); return; }
   const m = RM.map, pt = e.point; let best = null, bd = 26;
   for (const t of G.trucks) { if (t._x == null) continue; const q = m.project(ll(t._x, t._y)), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = ['truck', t.id]; } }
   if (best && !ui.move) { ui.mapFocus = { kind: 'truck', id: best[1] }; renderMapCard(); drawTrucks(true); return; }

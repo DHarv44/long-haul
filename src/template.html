@@ -57,7 +57,7 @@ main{flex:1;position:relative;min-height:0}
 .lane{fill:none;stroke:var(--route);stroke-width:3;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.55}
 .city{fill:var(--ink)}.clabel{fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .stopdot{fill:var(--route);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.stoplabel{fill:var(--ink);font-weight:800;paint-order:stroke;stroke:var(--land);stroke-width:4px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.term{fill:var(--accent);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.term{fill:var(--accent);stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}.termlabel{fill:var(--accent);font-weight:800;letter-spacing:.06em;paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round}
 .tk{stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke}.halo{fill:var(--route);opacity:.22}
 .tnum{fill:#fff;font-weight:800;text-anchor:middle;pointer-events:none}
 .slabel{fill:var(--storm);font-weight:800;text-anchor:middle;paint-order:stroke;stroke:var(--land);stroke-width:3px;vector-effect:non-scaling-stroke;opacity:.9}
@@ -209,7 +209,7 @@ table.kv td:first-child{color:var(--muted);width:30%}table.kv td{text-align:left
 .rmtruck.sel{box-shadow:0 0 0 6px rgba(31,95,208,.35),0 1px 4px #0006;width:28px;height:28px;line-height:24px}
 .rmstop{display:flex;align-items:center;gap:6px;pointer-events:none}.rmstop i{width:14px;height:14px;border-radius:50%;background:#1f5fd0;border:2px solid #fff;box-shadow:0 1px 3px #0006}
 .rmstop b{font:800 13px Overpass,system-ui,sans-serif;color:#111;background:#fff;padding:2px 7px;border-radius:6px;box-shadow:0 1px 3px #0004;white-space:nowrap}
-.rmterm{width:14px;height:14px;background:var(--accent);border:2px solid #fff;border-radius:3px;box-shadow:0 1px 3px #0006}
+.rmterm{display:flex;align-items:center;gap:5px;background:var(--accent);color:#fff;border:2px solid #fff;border-radius:6px;padding:1px 7px 1px 4px;font:800 10.5px/16px Overpass,system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 1px 4px #0006;pointer-events:none}.rmterm i{width:8px;height:8px;background:#fff;border-radius:2px}
 #mapnote{position:absolute;left:10px;right:60px;top:10px;background:color-mix(in srgb,var(--bg) 94%,transparent);border-radius:10px;padding:8px 34px 8px 12px;font-size:12.5px;box-shadow:0 2px 8px #0003}
 #mapnote button{position:absolute;right:4px;top:2px;background:none;border:0;font-size:20px;color:var(--muted);cursor:pointer;width:32px;height:32px}
 #mapnote[hidden]{display:none}

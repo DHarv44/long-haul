@@ -139,9 +139,18 @@ function routeD(r, fromPos = 0) {
   }
   return d;
 }
+// Trucks parked in the same city sit side by side in a row just above the spot (above the yard marker
+// when it's one of your yards) instead of being scattered around it. Returns a screen-pixel offset.
+function parkedOffset(t, gap, lift) {
+  if (t.route) return [0, 0];
+  const same = G.trucks.filter(o => !o.route && o.at === t.at), n = same.length, i = same.indexOf(t);
+  const yard = G.terminals.includes(t.at);
+  if (n < 2 && !yard) return [0, 0];
+  return [(i - (n - 1) / 2) * gap * 2.2, -(yard ? lift * 1.7 : lift)];
+}
 function drawTerminals() {
   if (!G) return; const k = ui.k || 1; let h = '';
-  for (const n of G.terminals) { const nd = D.nodes[n], s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/>`; }
+  for (const n of G.terminals) { const nd = D.nodes[n], s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/><text x="${nd.x}" y="${nd.y + 13 * k}" font-size="${8.5 * k}" text-anchor="middle" class="termlabel">YARD</text>`; }
   ui.gTerm.innerHTML = h;
 }
 function drawTrucks(force) {
@@ -153,10 +162,9 @@ function drawTrucks(force) {
     let p;
     if (t.route) { const r = t.route, save = r.pos; if (t.status === 'loaded' || t.status === 'deadhead' || t.status === 'moving' || t.status === 'home') r.pos = Math.min(r.total, r.pos + (t._mi || 1) * frac); p = routePoint(r); r.pos = save; }
     if (!p) { const n = D.nodes[t.at != null ? t.at : G.hq]; p = { x: n.x, y: n.y }; }
-    // fan out trucks parked at the same city
-    if (!t.route) { const same = G.trucks.filter(o => !o.route && o.at === t.at); if (same.length > 1) { const i = same.indexOf(t), a = i / same.length * 6.283; p = { x: p.x + Math.cos(a) * 6 * k, y: p.y + Math.sin(a) * 6 * k }; } }
-    t._x = p.x; t._y = p.y;
-    el.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
+    t._x = p.x; t._y = p.y; // true position; parked trucks are only nudged on screen below
+    const [ox, oy] = parkedOffset(t, 12, 12); // in screen px, converted to map units
+    el.setAttribute('transform', `translate(${(p.x + ox * k).toFixed(2)} ${(p.y + oy * k).toFixed(2)})`);
     const sel = focusTruckId() === t.id;
     const [c1, c2, c3] = el.children;
     c1.setAttribute('r', (sel ? 11 : 0) * k); c2.setAttribute('r', (sel ? 6.5 : 5.2) * k); c2.style.fill = (STATUS[t.status] || STATUS.idle)[1];
@@ -204,7 +212,7 @@ function setupMapInput() {
 function tapMap(cx, cy) {
   const p = toMap(cx, cy), k = pxk();
   let bt = null, bd = 16 * k;
-  for (const t of G.trucks) { const d = Math.hypot(t._x - p.x, t._y - p.y); if (d < bd) { bd = d; bt = t; } }
+  for (const t of G.trucks) { const [ox, oy] = parkedOffset(t, 12, 12), d = Math.hypot(t._x + ox * k - p.x, t._y + oy * k - p.y); if (d < bd) { bd = d; bt = t; } }
   if (bt && !ui.move) { ui.mapFocus = { kind: 'truck', id: bt.id }; renderMapCard(); drawTrucks(true); return; }
   let bc = null; bd = 18 * k;
   for (const ci of D.cities) { const n = D.nodes[ci], d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; bc = ci; } }
