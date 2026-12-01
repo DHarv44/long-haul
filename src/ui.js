@@ -142,18 +142,20 @@ function routeD(r, fromPos = 0) {
 // Trucks parked in the same city sit side by side in a row just above the spot (above the yard marker
 // when it's one of your yards) instead of being scattered around it. Returns a screen-pixel offset.
 const inYard = t => !t.route && !t.job && G.terminals.includes(t.at);
-// Where a truck is drawn: idle trucks sit at the yard out on the interstate, and trucks leaving or heading back to a
-// yard ease between the yard and the city over the first/last 8 miles so nothing jumps.
+// Where a truck is drawn. Parked: at its shipper, receiver or yard (each has its own spot in the metro). Moving: on the
+// highway, easing off the spot it left and onto the spot it's headed over the first/last few miles so nothing jumps.
 function displayPos(t, p) {
-  const r = t.route, ease = (ci, w) => { const y = yardSite(ci); return { x: y.x + (p.x - y.x) * w, y: y.y + (p.y - y.y) * w }; };
-  if (!r) return inYard(t) ? { x: yardSite(t.at).x, y: yardSite(t.at).y } : p;
-  if (G.terminals.includes(r.from) && (!t.job || t.job.from === r.from) && r.pos < 8) return ease(r.from, r.pos / 8);
-  if (G.terminals.includes(r.to) && t.job && t.job.type !== 'load' && r.total - r.pos < 8) return ease(r.to, (r.total - r.pos) / 8);
+  const r = t.route, ease = (s, w) => ({ x: s.x + (p.x - s.x) * w, y: s.y + (p.y - s.y) * w });
+  if (!r) { const a = anchorOf(t); return a ? { x: a.x, y: a.y } : p; }
+  const span = Math.min(8, r.total / 3);
+  if (t.dep && r.pos < span) return ease(t.dep, r.pos / span);
+  const tg = targetOf(t); if (tg && r.total - r.pos < span) return ease(tg, (r.total - r.pos) / span);
   return p;
 }
 function parkedOffset(t, gap, lift) {
   if (t.route) return [0, 0];
-  const yard = inYard(t), same = G.trucks.filter(o => !o.route && o.at === t.at && inYard(o) === yard), n = same.length, i = same.indexOf(t);
+  const yard = inYard(t), a = anchorOf(t), key = o => { const b = anchorOf(o); return b ? b.x.toFixed(3) + ',' + b.y.toFixed(3) : 'c' + o.at; };
+  const k0 = key(t), same = G.trucks.filter(o => !o.route && o.at === t.at && key(o) === k0), n = same.length, i = same.indexOf(t);
   if (n < 2 && !yard) return [0, 0];
   return [(i - (n - 1) / 2) * gap * 2.2, -(yard ? lift * 1.7 : lift)];
 }

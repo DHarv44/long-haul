@@ -120,15 +120,50 @@ function pickupStart(L, arr) {
 function dropStart(L, arr) { return nextOpen(arr, D.nodes[L.d].z, L.rh); }
 // Yards sit out on the interstate at the edge of town, not downtown: 7 mi out along the interstate toward one of the
 // nearby cities (US highway if the city has no interstate). Deterministic per city.
+function cityOuts(ci) { // routes out of a city toward its nearest neighbors, cached
+  D.outs = D.outs || {}; if (D.outs[ci]) return D.outs[ci];
+  return (D.outs[ci] = D.cities.filter(c => c !== ci).sort((a, b) => cdist(ci, a) - cdist(ci, b)).slice(0, 8).map(c => route(ci, c)).filter(r => r && r.total >= 12));
+}
 function yardSite(ci) {
   D.yards = D.yards || {}; if (D.yards[ci]) return D.yards[ci];
-  const outs = D.cities.filter(c => c !== ci).sort((a, b) => cdist(ci, a) - cdist(ci, b)).slice(0, 8).map(c => route(ci, c)).filter(r => r && r.total >= 12);
+  const outs = cityOuts(ci);
   const inter = outs.filter(r => D.edges[r.e[0]].c), pool = inter.length ? inter : outs;
   if (!pool.length) return (D.yards[ci] = { x: D.nodes[ci].x, y: D.nodes[ci].y, road: '', dir: '', mi: 0 });
-  const r = pool[(ci * 7919) % Math.min(3, pool.length)]; r.pos = 7;
+  const r = { ...pool[(ci * 7919) % Math.min(3, pool.length)], pos: 7 };
   const p = routePoint(r), road = D.edges[p.ei].i || '';
   const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round(Math.atan2(p.y - D.nodes[ci].y, p.x - D.nodes[ci].x) / (Math.PI / 4) + 8) % 8];
   return (D.yards[ci] = { x: p.x, y: p.y, road, dir, mi: 7 });
+}
+// Shippers and receivers: each load's pickup and delivery get their own spot in the metro, just off one of the
+// highways 2-14 mi from the city's center node, like the industrial parks and DCs that line them. Deterministic per load.
+const SITES = new Map();
+function siteFor(L, end) {
+  const key = L.id + end; if (SITES.has(key)) return SITES.get(key);
+  const ci = end === 'o' ? L.o : L.d, outs = cityOuts(ci);
+  let h = (L.id * 2654435761 + (end === 'o' ? 97 : 31)) >>> 0; const rnd01 = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
+  let s = { x: D.nodes[ci].x, y: D.nodes[ci].y };
+  if (outs.length) {
+    const r = outs[Math.floor(rnd01() * outs.length)], pos = Math.min(r.total * 0.4, 2 + rnd01() * 12), p = routePoint({ ...r, pos }), q = routePoint({ ...r, pos: pos + 0.3 });
+    const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1, off = (0.07 + rnd01() * 0.12) * (rnd01() < 0.5 ? -1 : 1); // ~0.2-0.6 mi off the highway
+    s = { x: p.x - dy / len * off, y: p.y + dx / len * off };
+  }
+  if (SITES.size > 5000) SITES.clear();
+  SITES.set(key, s); return s;
+}
+// Where a truck that isn't moving actually sits: at the shipper or receiver, at the yard, or where it last delivered.
+function anchorOf(t) {
+  const j = t.job, at = t.at; if (at == null) return null;
+  if (j && j.type === 'load') { const L = loadById(j.loadId); if (L) { if (!j.loaded && at === L.o) return siteFor(L, 'o'); if (j.loaded && at === L.d) return siteFor(L, 'd'); } }
+  if ((!j || j.type === 'home' || j.type === 'shop') && G.terminals.includes(at)) return yardSite(at);
+  if (!j) { const L = G.done.find(x => x.truckId === t.id); if (L && L.d === at) return siteFor(L, 'd'); }
+  return null;
+}
+// Where a moving truck is headed within its destination city.
+function targetOf(t) {
+  const j = t.job, r = t.route; if (!r || !j) return null;
+  if (j.type === 'load') { const L = loadById(j.loadId); if (L) { if (!j.loaded && r.to === L.o) return siteFor(L, 'o'); if (j.loaded && r.to === L.d) return siteFor(L, 'd'); } }
+  if ((j.type === 'home' || j.type === 'move' || j.type === 'shop') && G.terminals.includes(r.to)) return yardSite(r.to);
+  return null;
 }
 // ---------- money ----------
 function money(cat, amt, note) { // amt: negative = expense
@@ -289,7 +324,7 @@ function hosBlock(h) {
   return null;
 }
 function hosDriveLeft(h) { return Math.max(0, Math.min(660 - h.drv, 840 - h.duty, 4200 - h.cycle)); }
-function setRoute(t, to) { t.route = to === t.at ? null : route(t.at, to); t.at = null; if (!t.route) t.at = to; }
+function setRoute(t, to) { const a = anchorOf(t); t.route = to === t.at ? null : route(t.at, to); if (t.route) t.dep = a && { x: a.x, y: a.y }; t.at = null; if (!t.route) t.at = to; }
 function stepTruck(t) {
   const h = t.hos;
   if (!t.job) { offMinute(h); t.status = 'idle'; return; }

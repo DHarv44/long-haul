@@ -84,16 +84,16 @@ function rmDraw(force) {
   for (const id in RM.trucks) if (!ids.has(+id)) { RM.trucks[id].remove(); delete RM.trucks[id]; }
   const st = fid != null && G.trucks.find(t => t.id === fid);
   const rk = st && st.route ? st.id + ':' + st.route.from + '-' + st.route.to + ':' + Math.floor(st.route.pos / 5) : '';
-  if (rk !== RM.routeKey || force) { RM.routeKey = rk; m.getSource('route').setData(rmLine(st && st.route ? routeXY(st.route, st.route.pos) : [])); }
+  if (rk !== RM.routeKey || force) { RM.routeKey = rk; const tg = st && targetOf(st); m.getSource('route').setData(rmLine(st && st.route ? [[st._x, st._y], ...routeXY(st.route, st.route.pos), ...(tg ? [[tg.x, tg.y]] : [])] : [])); }
   let lk = ''; let L = null;
   if (st && st.job && st.job.loadId && !st.job.loaded) { L = loadById(st.job.loadId); if (L) lk = L.o + '-' + L.d; }
   if (ui.hoverLoad) { L = ui.hoverLoad; lk = 'h' + L.id; }
-  if (lk !== RM.laneKey || force) { RM.laneKey = lk; m.getSource('lane').setData(rmLine(lk && L ? routeXY(route(L.o, L.d)) : [])); }
+  if (lk !== RM.laneKey || force) { RM.laneKey = lk; m.getSource('lane').setData(rmLine(lk && L ? (([a, b]) => [[a.x, a.y], ...routeXY(route(L.o, L.d)), [b.x, b.y]])([siteFor(L, 'o'), siteFor(L, 'd')]) : [])); }
   // stops: PU / DEL for the selected truck
   const stops = [];
-  if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded) stops.push([SL.o, 'PU']); if (SL) stops.push([SL.d, 'DEL']); else if (st.route) stops.push([st.route.to, 'TO']); }
-  const sk = stops.map(s => s.join()).join('|');
-  if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
+  if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }
+  const sk = stops.map(s => s[0] + s[1] + (s[2] ? s[2].x.toFixed(3) + s[2].y.toFixed(3) : '')).join('|');
+  if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag, s]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll((s || D.nodes[n]).x, (s || D.nodes[n]).y)).addTo(m)); }
   const tk = G.terminals.join();
   if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', `<i></i>YARD${y.road ? ' · ' + esc(y.road) : ''}`) }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
