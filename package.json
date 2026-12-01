@@ -1,0 +1,17 @@
+{
+  "name": "long-haul",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Long Haul: trucking business management game. Single HTML file, mobile first, works offline.",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node tests/test.js",
+    "graph": "python3 pipeline/graph.py && node pipeline/project.mjs && python3 pipeline/validate.py"
+  },
+  "devDependencies": {
+    "d3-geo": "^3.1.2",
+    "maplibre-gl": "4.7.1",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1"
+  }
+}
