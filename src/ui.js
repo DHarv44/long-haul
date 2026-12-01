@@ -130,6 +130,14 @@ function fitMap() {
   if (RM.ready) { RM.map.fitBounds([[-124.5, 25], [-67, 49]], { padding: 20, duration: 500 }); } const m = map().getBoundingClientRect(); const a = m.width / m.height; let w = 935, h = 590; if (a > w / h) w = h * a; else h = w / a; ui.vb = { x: 487 - w / 2, y: 300 - h / 2, w, h }; applyVB(); }
 function focusOn(x, y, w = 260) {
   if (RM.ready) RM.map.flyTo({ center: ALB.inv(x, y), zoom: 6 + Math.log2(260 / w), duration: 600 }); const m = map().getBoundingClientRect(), h = w * m.height / m.width; ui.vb = { x: x - w / 2, y: y - h / 2, w, h }; applyVB(); }
+// Close-up on a truck: street level on the real map (~25 mi across on the built-in one), kept above the map card.
+function zoomTruck(t) {
+  const n = D.nodes[t.at != null ? t.at : G.hq], x = t._x ?? n.x, y = t._y ?? n.y;
+  const card = $('#mapcard'), ch = card.hidden ? 0 : card.offsetHeight + 24;
+  const go = () => RM.map.flyTo({ center: ALB.inv(x, y), zoom: 12.5, padding: { top: 60, bottom: ch, left: 0, right: 0 }, duration: 700 });
+  if (RM.ready) go(); else if (RM.state !== 'no') ui.pendingFit = go;
+  const m = map().getBoundingClientRect(), w = 8, h = w * m.height / m.width; ui.vb = { x: x - w / 2, y: y - h / 2 + ch / m.height * h / 2, w, h }; applyVB();
+}
 function routeD(r, fromPos = 0, pre, post) { const pts = [...(pre ? [[pre.x, pre.y]] : []), ...routePts(r, fromPos), ...(post ? [[post.x, post.y]] : [])]; return pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(''); }
 const laneRoute = L => { const a = siteFor(L, 'o'), b = siteFor(L, 'd'); return [routeVia(L.o, L.d, a, b), a, b]; };
 // Trucks parked in the same city sit side by side in a row just above the spot (above the yard marker
@@ -508,7 +516,7 @@ function act(a, ds, el) {
     case 'seltruck': if (!(ui.sel && ui.sel.kind === 'truck')) ui.truckTab = 'overview'; select('truck', +ds.t); return;
     case 'tt': ui.truckTab = ds.tab || 'overview'; renderPanel(); { const v = $('#view'), st = v.querySelector('.subtabs'); if (st && ds.tab === 'loads') v.scrollTop = Math.max(0, st.offsetTop - 8); if (ds.anchor) { const el = document.getElementById(ds.anchor); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } } return;
     case 'lopt': { const k = ds.k; if (k === 'showTight') ui.showTight = !ui.showTight; else ui[k] = isNaN(+ds.v) ? ds.v : +ds.v; renderPanel(); return; }
-    case 'showmap': { ui.prevTab = ui.tab; ui.tab = 'map'; ui.mapFocus = { kind: 'truck', id: T.id }; showView(); drawTrucks(true); fitTruck(T); drawTrucks(true); return; }
+    case 'showmap': { ui.prevTab = ui.tab; ui.tab = 'map'; ui.mapFocus = { kind: 'truck', id: T.id }; showView(); drawTrucks(true); zoomTruck(T); drawTrucks(true); return; }
     case 'citymap': { ui.prevTab = ui.tab; ui.tab = 'map'; ui.mapFocus = { kind: 'city', id: +ds.c }; showView(); const n = D.nodes[+ds.c]; focusOn(n.x, n.y, 300); renderMapCard(); return; }
     case 'fittruck': fitTruck(T); return;
     case 'opentruck': ui.tab = ui.prevTab && ui.prevTab !== 'map' ? ui.prevTab : 'fleet'; ui.sel = { kind: 'truck', id: T.id }; showView(); $('#view').scrollTop = 0; return;
