@@ -197,9 +197,11 @@ function genLoad(o, opts = {}) {
   }
   const miles = Math.round(cdist(o, d));
   const dropHook = !opts.contractId && Math.random() < (cg.dropHook || 0);
-  const zo = D.nodes[o].z, zd = D.nodes[d].z, ph = dropHook ? { h24: true } : genHours(type), rh = genHours(type);
+  // About 40% of posts are ready now or within a couple of hours: those come from docks running around the clock.
+  const readyNow = !opts.ps && !opts.contractId && Math.random() < 0.4;
+  const zo = D.nodes[o].z, zd = D.nodes[d].z, ph = dropHook || readyNow ? { h24: true } : genHours(type), rh = genHours(type);
   const sched = dropHook ? 'dh' : opts.contractId || Math.random() < 0.45 ? 'fcfs' : 'appt';
-  const ps = nextOpen(opts.ps || (Math.ceil(G.t / HOUR) + ri(1, 30)) * HOUR, zo, ph); let pe;
+  const ps = nextOpen(opts.ps || (readyNow ? Math.ceil(G.t / (15 * MIN)) * 15 * MIN + ri(0, 6) * 15 * MIN : (Math.ceil(G.t / HOUR) + ri(2, 36)) * HOUR), zo, ph); let pe;
   if (dropHook) pe = ps + ri(18, 36) * HOUR;          // preloaded trailer sits ready at the shipper
   else if (sched === 'appt') pe = ps + 2 * HOUR;      // appointment: about 2 hrs late and it's a missed appt
   else pe = Math.max(ps + 2 * HOUR, Math.min(closeOf(ps, zo, ph) - HOUR, ps + ri(4, 10) * HOUR)); // FCFS window, inside dock hours
@@ -210,13 +212,17 @@ function genLoad(o, opts = {}) {
   const rpm = opts.rpm || rpmFor(type, o, miles) * rnd(0.9, 1.1) * (bk ? bk.rate : 1);
   return { id: uid(), o, d, miles, type, com: pick(cg.items), lbs: ri(geo[3] / 1000, geo[4] / 1000) * 1000, rate: Math.max(geo[5], Math.round(rpm * miles / 5) * 5), ps, pe, due, dropHook, sched, ph, rh, broker, posted: G.t - (opts.age || 0), status: 'open', truckId: null, contractId: opts.contractId || null };
 }
-function genLoadsHourly() {
-  const open = {}; for (const l of G.loads) if (l.status === 'open' && !l.contractId) open[l.o] = (open[l.o] || 0) + 1;
-  for (const ci of D.cities) {
-    const c = D.nodes[ci].c, lam = c.w * 0.45 * G.market.idx;
-    if ((open[ci] || 0) >= Math.max(3, Math.round(c.w * 5))) continue;
-    if (Math.random() < lam % 1) G.loads.push(genLoad(ci));
-    for (let k = 0; k < Math.floor(lam); k++) G.loads.push(genLoad(ci));
+// Open loads per city per equipment type, scaled by market size and that equipment's share of freight.
+// Houston: ~30 van, ~18 box truck, ~12 reefer, ~8 flatbed open at a time. Each hour refills part of the gap
+// as brokers post and other carriers cover.
+const LOAD_DENSITY = 20;
+function loadTarget(ci, k) { const c = D.nodes[ci].c, cg = CARGO[k]; return c.w * LOAD_DENSITY * cg.weight * (cg.boost ? cg.boost(c) : 1) * G.market.idx; }
+function genLoadsHourly(frac = 0.3) {
+  const open = {}; for (const l of G.loads) if (l.status === 'open' && !l.contractId) { const key = l.o + ':' + l.type; open[key] = (open[key] || 0) + 1; }
+  for (const ci of D.cities) for (const k in CARGO) {
+    const def = loadTarget(ci, k) - (open[ci + ':' + k] || 0); if (def <= 0) continue;
+    const n = def * frac, cnt = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    for (let i = 0; i < cnt; i++) G.loads.push(genLoad(ci, { type: k, age: frac >= 1 ? ri(0, 14) * HOUR : ri(0, 50) * MIN }));
   }
 }
 function genContractOffer(termArg, typeArg) {
@@ -609,8 +615,7 @@ function newGame(name, mode, hq) {
   } else {
     G.cash = 15000; G.firstBuyerUntil = G.t + 182 * DAY; you();
   }
-  for (let k = 0; k < 24; k++) genLoadsHourly();
-  for (const L of G.loads) { L.ps = Math.max(L.ps, G.t + HOUR); L.posted = G.t - ri(0, 14) * HOUR; }
+  genLoadsHourly(1);
   G.biz = Array.from({ length: 4 }, genBusiness);
   alert(`${name} opens for business in ${cityLabel(hq)}. ${MODES[mode].name}.`, 'good');
 }

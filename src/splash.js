@@ -20,7 +20,10 @@ function slotSummary(g) { return { graphV: g.graphV || 1, id: g.slot, name: g.na
 function save() {
   if (!G) return;
   if (!G.slot) G.slot = 's' + Date.now().toString(36);
-  const ok = store.set(SLOT(G.slot))(JSON.stringify({ ...G, newAlerts: [] }));
+  const spots = new Set([...G.terminals, ...G.trucks.map(t => t.at != null ? t.at : t.route ? t.route.to : G.hq)]);
+  const near = n => { for (const s of spots) if (cdist(s, n) < 600) return true; return false; };
+  const loads = G.loads.filter(L => L.status !== 'open' || L.contractId || near(L.o)); // the rest of the country refills on load
+  const ok = store.set(SLOT(G.slot))(JSON.stringify({ ...G, loads, newAlerts: [] }));
   writeIndex([slotSummary(G), ...readIndex().filter(e => e.id !== G.slot)]);
   if (!ok && !ui.warnedStore) { ui.warnedStore = true; toast({ msg: 'This browser isn’t keeping saves. Use Company → Copy save code before you close.', kind: 'warn' }, 9000); }
 }
@@ -85,7 +88,7 @@ function renderSplash(view = 'menu') {
 function hideSplash() { $('#splash').hidden = true; $('#splash').innerHTML = ''; document.body.classList.remove('onsplash'); }
 function enterGame() {
   ui.sel = null; ui.mapFocus = null; ui.move = null; ui.tab = 'fleet'; ui.truckEls = {}; ui.gTruck.innerHTML = ''; ui.fitted = false; ui.acc = 0;
-  G.newAlerts = []; drawTerminals(); hideSplash(); showView(); updateTop();
+  G.newAlerts = []; genLoadsHourly(1); drawTerminals(); hideSplash(); showView(); updateTop();
   if (G.over) gameOverModal();
 }
 function splashAct(a, ds, el) {

@@ -192,7 +192,7 @@ button.sign{background:none;border:0;color:inherit;text-align:left;cursor:pointe
 .dho{grid-area:dho;display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:8px;padding:4px 0;font-variant-numeric:tabular-nums}.dho b{font-size:16px;line-height:1.1}.dho small{font-size:10px;color:var(--muted);font-weight:700}
 .c-route{grid-area:route;font-weight:800;font-size:15.5px;line-height:1.25}.c-route .arr{color:var(--muted);font-weight:400}
 .c-pu,.c-eq,.c-br{font-size:12.5px;color:var(--muted);line-height:1.35}.c-pu{grid-area:pu;color:var(--ink);font-weight:600}.c-eq{grid-area:eq}.c-br{grid-area:br}
-.c-flags{grid-area:flags;display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.flag.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--bg))}
+.c-flags{grid-area:flags;display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.flag.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--bg))}.flag.ok{color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--bg))}
 .lrate{grid-area:rate;display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-variant-numeric:tabular-nums;line-height:1.25}.lrate b{font-size:16.5px}.lrate span{font-size:13px;font-weight:700}.lrate small{font-size:11.5px;color:var(--muted)}
 .oktext{color:var(--good)!important;font-weight:700}
 .lbcols{display:none}
@@ -725,9 +725,11 @@ function genLoad(o, opts = {}) {
   }
   const miles = Math.round(cdist(o, d));
   const dropHook = !opts.contractId && Math.random() < (cg.dropHook || 0);
-  const zo = D.nodes[o].z, zd = D.nodes[d].z, ph = dropHook ? { h24: true } : genHours(type), rh = genHours(type);
+  // About 40% of posts are ready now or within a couple of hours: those come from docks running around the clock.
+  const readyNow = !opts.ps && !opts.contractId && Math.random() < 0.4;
+  const zo = D.nodes[o].z, zd = D.nodes[d].z, ph = dropHook || readyNow ? { h24: true } : genHours(type), rh = genHours(type);
   const sched = dropHook ? 'dh' : opts.contractId || Math.random() < 0.45 ? 'fcfs' : 'appt';
-  const ps = nextOpen(opts.ps || (Math.ceil(G.t / HOUR) + ri(1, 30)) * HOUR, zo, ph); let pe;
+  const ps = nextOpen(opts.ps || (readyNow ? Math.ceil(G.t / (15 * MIN)) * 15 * MIN + ri(0, 6) * 15 * MIN : (Math.ceil(G.t / HOUR) + ri(2, 36)) * HOUR), zo, ph); let pe;
   if (dropHook) pe = ps + ri(18, 36) * HOUR;          // preloaded trailer sits ready at the shipper
   else if (sched === 'appt') pe = ps + 2 * HOUR;      // appointment: about 2 hrs late and it's a missed appt
   else pe = Math.max(ps + 2 * HOUR, Math.min(closeOf(ps, zo, ph) - HOUR, ps + ri(4, 10) * HOUR)); // FCFS window, inside dock hours
@@ -738,13 +740,17 @@ function genLoad(o, opts = {}) {
   const rpm = opts.rpm || rpmFor(type, o, miles) * rnd(0.9, 1.1) * (bk ? bk.rate : 1);
   return { id: uid(), o, d, miles, type, com: pick(cg.items), lbs: ri(geo[3] / 1000, geo[4] / 1000) * 1000, rate: Math.max(geo[5], Math.round(rpm * miles / 5) * 5), ps, pe, due, dropHook, sched, ph, rh, broker, posted: G.t - (opts.age || 0), status: 'open', truckId: null, contractId: opts.contractId || null };
 }
-function genLoadsHourly() {
-  const open = {}; for (const l of G.loads) if (l.status === 'open' && !l.contractId) open[l.o] = (open[l.o] || 0) + 1;
-  for (const ci of D.cities) {
-    const c = D.nodes[ci].c, lam = c.w * 0.45 * G.market.idx;
-    if ((open[ci] || 0) >= Math.max(3, Math.round(c.w * 5))) continue;
-    if (Math.random() < lam % 1) G.loads.push(genLoad(ci));
-    for (let k = 0; k < Math.floor(lam); k++) G.loads.push(genLoad(ci));
+// Open loads per city per equipment type, scaled by market size and that equipment's share of freight.
+// Houston: ~30 van, ~18 box truck, ~12 reefer, ~8 flatbed open at a time. Each hour refills part of the gap
+// as brokers post and other carriers cover.
+const LOAD_DENSITY = 20;
+function loadTarget(ci, k) { const c = D.nodes[ci].c, cg = CARGO[k]; return c.w * LOAD_DENSITY * cg.weight * (cg.boost ? cg.boost(c) : 1) * G.market.idx; }
+function genLoadsHourly(frac = 0.3) {
+  const open = {}; for (const l of G.loads) if (l.status === 'open' && !l.contractId) { const key = l.o + ':' + l.type; open[key] = (open[key] || 0) + 1; }
+  for (const ci of D.cities) for (const k in CARGO) {
+    const def = loadTarget(ci, k) - (open[ci + ':' + k] || 0); if (def <= 0) continue;
+    const n = def * frac, cnt = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    for (let i = 0; i < cnt; i++) G.loads.push(genLoad(ci, { type: k, age: frac >= 1 ? ri(0, 14) * HOUR : ri(0, 50) * MIN }));
   }
 }
 function genContractOffer(termArg, typeArg) {
@@ -1137,8 +1143,7 @@ function newGame(name, mode, hq) {
   } else {
     G.cash = 15000; G.firstBuyerUntil = G.t + 182 * DAY; you();
   }
-  for (let k = 0; k < 24; k++) genLoadsHourly();
-  for (const L of G.loads) { L.ps = Math.max(L.ps, G.t + HOUR); L.posted = G.t - ri(0, 14) * HOUR; }
+  genLoadsHourly(1);
   G.biz = Array.from({ length: 4 }, genBusiness);
   alert(`${name} opens for business in ${cityLabel(hq)}. ${MODES[mode].name}.`, 'good');
 }
@@ -1306,7 +1311,10 @@ function slotSummary(g) { return { graphV: g.graphV || 1, id: g.slot, name: g.na
 function save() {
   if (!G) return;
   if (!G.slot) G.slot = 's' + Date.now().toString(36);
-  const ok = store.set(SLOT(G.slot))(JSON.stringify({ ...G, newAlerts: [] }));
+  const spots = new Set([...G.terminals, ...G.trucks.map(t => t.at != null ? t.at : t.route ? t.route.to : G.hq)]);
+  const near = n => { for (const s of spots) if (cdist(s, n) < 600) return true; return false; };
+  const loads = G.loads.filter(L => L.status !== 'open' || L.contractId || near(L.o)); // the rest of the country refills on load
+  const ok = store.set(SLOT(G.slot))(JSON.stringify({ ...G, loads, newAlerts: [] }));
   writeIndex([slotSummary(G), ...readIndex().filter(e => e.id !== G.slot)]);
   if (!ok && !ui.warnedStore) { ui.warnedStore = true; toast({ msg: 'This browser isn’t keeping saves. Use Company → Copy save code before you close.', kind: 'warn' }, 9000); }
 }
@@ -1371,7 +1379,7 @@ function renderSplash(view = 'menu') {
 function hideSplash() { $('#splash').hidden = true; $('#splash').innerHTML = ''; document.body.classList.remove('onsplash'); }
 function enterGame() {
   ui.sel = null; ui.mapFocus = null; ui.move = null; ui.tab = 'fleet'; ui.truckEls = {}; ui.gTruck.innerHTML = ''; ui.fitted = false; ui.acc = 0;
-  G.newAlerts = []; drawTerminals(); hideSplash(); showView(); updateTop();
+  G.newAlerts = []; genLoadsHourly(1); drawTerminals(); hideSplash(); showView(); updateTop();
   if (G.over) gameOverModal();
 }
 function splashAct(a, ds, el) {
@@ -1472,9 +1480,11 @@ function lbSearch(t) {
     const dh = Math.round(cdist(origin, L.o)); if (dh > lb.dh) continue;
     if (lb.dest === 'home') { if (cdist(L.d, home) >= cdist(origin, home) - 50) continue; }
     else if (lb.dest !== 'any' && regionOf(D.nodes[L.d].c.s) !== lb.dest) continue;
-    if (lb.day !== 'any') { const d = dayOf(L), isToday = d.day === today.day && d.mon === today.mon; if (lb.day === 'today' ? !isToday : isToday || L.ps - G.t > 2 * DAY) continue; }
     const p = t ? plan(t, L) : null, f = t ? tripFacts(t, L, p) : null;
-    res.push({ L, dh, p, f, locked: !brokerOk(L), rpm: L.rate / L.miles, allIn: L.rate / (L.miles + dh), vsLane: L.rate / (laneRpm(L) * L.miles) - 1, be: t ? breakEven(t, origin) : null });
+    const arr = p ? p.arr : G.t + estMin(dh) * MIN, wait = ((p ? p.start : pickupStart(L, arr)) - arr) / MIN; // dock wait after you get there
+    if (lb.day === 'now') { if (wait > 120) continue; }
+    else if (lb.day !== 'any') { const d = dayOf(L), isToday = d.day === today.day && d.mon === today.mon; if (lb.day === 'today' ? !isToday : isToday || L.ps - G.t > 2 * DAY) continue; }
+    res.push({ L, dh, p, f, wait, locked: !brokerOk(L), rpm: L.rate / L.miles, allIn: L.rate / (L.miles + dh), vsLane: L.rate / (laneRpm(L) * L.miles) - 1, be: t ? breakEven(t, origin) : null });
   }
   const key = { best: r => -(r.p ? (r.p.ok ? r.p.perHr * (r.f.backtrack ? 0.6 : 1) * (r.p.onTime ? 1 : 0.7) : -1e3) : r.allIn * 100), rpm: r => -r.rpm, rate: r => -r.L.rate, dh: r => r.dh, pu: r => r.L.ps, new: r => -r.L.posted }[lb.sort];
   res.sort((a, b) => (a.locked - b.locked) || (!!b.L.contractId - !!a.L.contractId) || key(a) - key(b));
@@ -1484,6 +1494,7 @@ function lbRow(r, t) {
   const { L, dh, p, f } = r, B = L.broker && BROKERS[L.broker], share = G.authority === 'own' ? 1 : G.carrierCut;
   const flags = [];
   if (r.locked) flags.push(`<span class="flag">Needs MC 90+ days</span>`);
+  if (p && p.ok && r.wait >= 600) flags.push(`<span class="flag warn">${fmtDur(r.wait)} wait at PU</span>`);
   if (p && !p.ok) flags.push(`<span class="flag">Can’t make PU</span>`); else if (p && !p.onTime) flags.push(`<span class="flag warn">Tight</span>`);
   if (f && f.backtrack) flags.push(`<span class="flag">Doubles back</span>`);
   if (B && B.cs < FACTOR_MIN_CS) flags.push(`<span class="flag warn">Low credit</span>`);
@@ -1492,7 +1503,7 @@ function lbRow(r, t) {
   return `<button class="lbrow ${r.locked ? 'locked' : ''}" data-act="lbopen" data-l="${L.id}">
     <span class="dho"><b>${dh}</b><small>DH-O</small></span>
     <span class="c-route">${esc(shortCity(L.o))} <span class="arr">→</span> ${esc(shortCity(L.d))}</span>
-    <span class="c-pu">${L.dropHook ? fmtAt(L.ps, L.o) : L.sched === 'fcfs' ? 'FCFS ' + fmtAt(L.ps, L.o) : 'Appt ' + fmtAt(L.ps, L.o)} <span class="muted">· ${L.dropHook ? 'Drop & hook' : 'Live'}${L.ph && !L.ph.h24 && !L.dropHook ? ' · days' : ''}</span></span>
+    <span class="c-pu">${L.dropHook ? fmtAt(L.ps, L.o) : L.sched === 'fcfs' ? 'FCFS ' + fmtAt(L.ps, L.o) : 'Appt ' + fmtAt(L.ps, L.o)} <span class="muted">· ${L.dropHook ? 'Drop & hook' : 'Live'}${L.ph && !L.ph.h24 && !L.dropHook ? ' · days' : ''}</span>${r.wait <= 60 && r.dh <= 100 ? ' <span class="flag ok">Ready now</span>' : ''}</span>
     <span class="c-eq">${TYPES[L.type]} · ${isPartial(L.type) ? 'Partial' : 'Full'} · ${(L.lbs / 1000).toFixed(0)}k lbs · ${L.miles.toLocaleString()} mi</span>
     <span class="c-br">${B ? `${esc(B.name)} · CS ${B.cs} · ${B.dtp}d pay` : `<b>Contract</b> · ${esc((contractOf(L) || {}).shipper || 'shipper')}`} · ${ago2((G.t - (L.posted || G.t)) / MIN)} ago</span>
     ${flags.length ? `<span class="c-flags">${flags.join('')}</span>` : ''}
@@ -1510,7 +1521,7 @@ function loadBoard(opts = {}) {
   let out = opts.embedded ? '' : `<div class="lbhead"><h3>Load board</h3><span class="muted small">Spot avg: van $${nat('van')} · reefer $${nat('reefer')} · flatbed $${nat('flat')} · diesel $${G.market.diesel.toFixed(2)}</span></div>`;
   out += `<div class="lbsearch">
     <button class="lbsum" data-act="lbtoggle" aria-expanded="${lb.open}">
-      <span><b>${t ? esc(t.name) + ' · ' : ''}${esc(shortCity(origin))}</b> · DH-O ${lb.dh} · ${esc(destLabel)}${lb.day !== 'any' ? ' · ' + (lb.day === 'today' ? 'Today' : 'Tomorrow+') : ''}<br><span class="muted small">${t ? `${esc(rigLabel(t))} · ${fmtDur(hosDriveLeft(t.hos))} drive left · break-even ~$${breakEven(t, origin).toFixed(2)}/mi${driverOf(t) && driverOf(t).isYou ? ' before your own pay' : ''}` : eq.length === 1 ? TYPES[eq[0]] : 'All equipment'}</span></span>
+      <span><b>${t ? esc(t.name) + ' · ' : ''}${esc(shortCity(origin))}</b> · DH-O ${lb.dh} · ${esc(destLabel)}${lb.day !== 'any' ? ' · ' + ({ now: 'Ready now', today: 'Today' }[lb.day] || 'Tomorrow+') : ''}<br><span class="muted small">${t ? `${esc(rigLabel(t))} · ${fmtDur(hosDriveLeft(t.hos))} drive left · break-even ~$${breakEven(t, origin).toFixed(2)}/mi${driverOf(t) && driverOf(t).isYou ? ' before your own pay' : ''}` : eq.length === 1 ? TYPES[eq[0]] : 'All equipment'}</span></span>
       <span class="lbedit">${lb.open ? 'Done' : 'Filters'}</span>
     </button>
     ${lb.open ? `<div class="lbfilters">
@@ -1519,7 +1530,7 @@ function loadBoard(opts = {}) {
       <label>Equipment</label><div class="seg wrap">${chip('eq', '', 'All', !lb.eq)}${Object.keys(CARGO).map(k => chip('eq', k, TYPES[k], lb.eq === k)).join('')}</div>` : ''}
       <label>Deadhead to pickup (DH-O)</label><div class="seg">${LB_DH.map(d => chip('dh', d, d + ' mi', lb.dh === d)).join('')}</div>
       <label>Destination</label><div class="seg wrap">${chip('dest', 'any', 'Anywhere', lb.dest === 'any')}${chip('dest', 'home', 'Toward home', lb.dest === 'home')}${Object.keys(REGIONS).map(r => chip('dest', r, r, lb.dest === r)).join('')}</div>
-      <label>Pickup</label><div class="seg">${chip('day', 'any', 'Any day', lb.day === 'any')}${chip('day', 'today', 'Today', lb.day === 'today')}${chip('day', 'tomorrow', 'Tomorrow', lb.day === 'tomorrow')}</div>
+      <label>Pickup</label><div class="seg wrap">${chip('day', 'now', 'Ready now', lb.day === 'now')}${chip('day', 'any', 'Any day', lb.day === 'any')}${chip('day', 'today', 'Today', lb.day === 'today')}${chip('day', 'tomorrow', 'Tomorrow', lb.day === 'tomorrow')}</div>
     </div>` : ''}
     <div class="lbsort"><span class="muted small">${res.length} load${res.length === 1 ? '' : 's'}</span><div class="seg">${LB_SORT.map(([k, l]) => chip('sort', k, l, lb.sort === k)).join('')}</div></div>
   </div>`;
