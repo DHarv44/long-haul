@@ -134,18 +134,25 @@ function yardSite(ci) {
   const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round(Math.atan2(p.y - D.nodes[ci].y, p.x - D.nodes[ci].x) / (Math.PI / 4) + 8) % 8];
   return (D.yards[ci] = { x: p.x, y: p.y, road, dir, mi: 7 });
 }
-// Shippers and receivers: each load's pickup and delivery get their own spot in the metro, just off one of the
-// highways 2-14 mi from the city's center node, like the industrial parks and DCs that line them. Deterministic per load.
+// Shippers and receivers: each load's pickup and delivery get their own spot in the metro, just off one of the highways
+// 1.5-14 mi from the city's center node, like the industrial parks and DCs that line them. Deterministic per load.
+const MI_PER_UNIT = 3.05; // map units are Albers at scale 1300: about 3 miles each
+function metroPts(ci) { // points along every highway within ~14 mi of a city, with the road's direction there
+  D.metro = D.metro || {}; if (D.metro[ci]) return D.metro[ci];
+  const n = D.nodes[ci], lo = 1.5 / MI_PER_UNIT, hi = 14 / MI_PER_UNIT, out = [];
+  for (const ed of D.edges) { const p = ed.p; for (let k = 0; k + 3 < p.length; k += 2) { const d = Math.hypot(p[k] - n.x, p[k + 1] - n.y); if (d >= lo && d <= hi) out.push([p[k], p[k + 1], p[k + 2] - p[k], p[k + 3] - p[k + 1]]); } }
+  return (D.metro[ci] = out);
+}
 const SITES = new Map();
 function siteFor(L, end) {
   const key = L.id + end; if (SITES.has(key)) return SITES.get(key);
-  const ci = end === 'o' ? L.o : L.d, outs = cityOuts(ci);
+  const ci = end === 'o' ? L.o : L.d, pts = metroPts(ci);
   let h = (L.id * 2654435761 + (end === 'o' ? 97 : 31)) >>> 0; const rnd01 = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296);
   let s = { x: D.nodes[ci].x, y: D.nodes[ci].y };
-  if (outs.length) {
-    const r = outs[Math.floor(rnd01() * outs.length)], pos = Math.min(r.total * 0.4, 2 + rnd01() * 12), p = routePoint({ ...r, pos }), q = routePoint({ ...r, pos: pos + 0.3 });
-    const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1, off = (0.07 + rnd01() * 0.12) * (rnd01() < 0.5 ? -1 : 1); // ~0.2-0.6 mi off the highway
-    s = { x: p.x - dy / len * off, y: p.y + dx / len * off };
+  if (pts.length) {
+    const [x, y, dx, dy] = pts[Math.floor(rnd01() * pts.length)], len = Math.hypot(dx, dy) || 1, along = rnd01();
+    const off = (0.2 + rnd01() * 0.4) / MI_PER_UNIT * (rnd01() < 0.5 ? -1 : 1); // 0.2-0.6 mi off the highway
+    s = { x: x + dx * along - dy / len * off, y: y + dy * along + dx / len * off };
   }
   if (SITES.size > 5000) SITES.clear();
   SITES.set(key, s); return s;

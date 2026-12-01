@@ -54,6 +54,11 @@ function rmInit() {
   m.on('load', () => {
     m.addSource('lane', { type: 'geojson', data: emptyFC });
     m.addLayer({ id: 'lane', type: 'line', source: 'lane', paint: { 'line-color': '#1f5fd0', 'line-width': 3, 'line-opacity': 0.55, 'line-dasharray': [2, 2] } });
+    m.addSource('jobs', { type: 'geojson', data: emptyFC });
+    m.addLayer({ id: 'jobs', type: 'circle', source: 'jobs', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 2.5, 7, 4.5, 11, 7],
+      'circle-color': ['match', ['get', 'k'], 'good', '#1b9e5a', 'contract', '#8a4fd6', '#8a94a0'],
+      'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 9, 1.5], 'circle-opacity': 0.92 } });
     m.addSource('route', { type: 'geojson', data: emptyFC });
     m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1f5fd0', 'line-width': 5, 'line-opacity': 0.85 } });
     m.addSource('storms', { type: 'geojson', data: emptyFC });
@@ -94,9 +99,19 @@ function rmDraw(force) {
   if (st && st.job) { const SL = st.job.loadId && loadById(st.job.loadId); if (SL && !st.job.loaded) stops.push([SL.o, 'PU', siteFor(SL, 'o')]); if (SL) stops.push([SL.d, 'DEL', siteFor(SL, 'd')]); else if (st.route) stops.push([st.route.to, 'TO', targetOf(st)]); }
   const sk = stops.map(s => s[0] + s[1] + (s[2] ? s[2].x.toFixed(3) + s[2].y.toFixed(3) : '')).join('|');
   if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag, s]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll((s || D.nodes[n]).x, (s || D.nodes[n]).y)).addTo(m)); }
+  // every truck's shipper and receiver (the selected truck's are labeled above)
+  const pins = [];
+  G.trucks.forEach((t, i) => { if (t.id === fid || !t.job || t.job.type !== 'load') return; const PL = loadById(t.job.loadId); if (!PL) return; if (!t.job.loaded) pins.push([siteFor(PL, 'o'), `PU ${i + 1}`, '']); pins.push([siteFor(PL, 'd'), `DEL ${i + 1}`, 'del']); });
+  const pk = pins.map(p => p[1] + p[0].x.toFixed(3)).join('|');
+  if (pk !== RM.pinKey || force) { RM.pinKey = pk; (RM.pins || []).forEach(x => x.remove()); RM.pins = pins.map(([s, txt, cls]) => new maplibregl.Marker({ element: rmMarker('rmpin ' + cls, txt), anchor: 'bottom', offset: [0, -4] }).setLngLat(ll(s.x, s.y)).addTo(m)); }
+  rmJobs();
   const tk = G.terminals.join();
   if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', `<i></i>YARD${y.road ? ' · ' + esc(y.road) : ''}`) }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
+}
+function rmJobs(force) {
+  if (!RM.ready) return; const key = jobsKey(); if (!force && key === RM.jobsKey) return; RM.jobsKey = key;
+  RM.map.getSource('jobs').setData({ type: 'FeatureCollection', features: ui.jobs === 'off' ? [] : mapJobs().map(L => { const s = siteFor(L, 'o'); return { type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { id: L.id, k: jobKind(L) } }; }) });
 }
 function rmClick(e) {
   const hit = e.originalEvent && e.originalEvent.target.closest && e.originalEvent.target.closest('.rmtruck');
@@ -104,6 +119,11 @@ function rmClick(e) {
   const m = RM.map, pt = e.point; let best = null, bd = 26;
   for (const t of G.trucks) { if (t._x == null) continue; const q = m.project(ll(t._x, t._y)), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = ['truck', t.id]; } }
   if (best && !ui.move) { ui.mapFocus = { kind: 'truck', id: best[1] }; renderMapCard(); drawTrucks(true); return; }
+  if (!ui.move && ui.jobs !== 'off') { // a load dot: review it for the selected truck, or open its details
+    const fs = m.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers: ['jobs'] });
+    let jb = null, jd = 1e9; for (const f of fs) { const q = m.project(f.geometry.coordinates), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < jd) { jd = d; jb = f; } }
+    const L = jb && G.loads.find(l => l.id === jb.properties.id); if (L) { openJob(L); return; }
+  }
   bd = 28; best = null;
   for (const ci of D.cities) { const n = D.nodes[ci], q = m.project(ll(n.x, n.y)), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < bd) { bd = d; best = ci; } }
   ui.mapFocus = best != null ? { kind: 'city', id: best } : (ui.move ? ui.mapFocus : null); renderMapCard(); drawTrucks(true);

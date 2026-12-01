@@ -98,7 +98,7 @@ function buildMap() {
   add('path', { d: D.roadsUS, class: 'hwys' });
   add('path', { d: D.roadsI, class: 'roads' });
   ui.gStorm = add('g', {}); ui.gLane = add('path', { class: 'lane', d: '' }); ui.gRoute = add('path', { class: 'route', d: '' });
-  ui.gCity = add('g', { class: 'cities' }); ui.gTerm = add('g', {}); ui.gStops = add('g', {}); ui.gTruck = add('g', {});
+  ui.gCity = add('g', { class: 'cities' }); ui.gJobs = add('g', {}); ui.gTerm = add('g', {}); ui.gStops = add('g', {}); ui.gTruck = add('g', {});
   ui.cityEls = D.cities.map(ci => {
     const n = D.nodes[ci], g = add('g', { transform: `translate(${n.x} ${n.y})` }, ui.gCity);
     const c = add('circle', { r: 2, class: 'city' }, g), t = add('text', { x: 4, y: -4, class: 'clabel' }, g); t.textContent = shortCity(ci);
@@ -159,6 +159,7 @@ function parkedOffset(t, gap, lift) {
   if (n < 2 && !yard) return [0, 0];
   return [(i - (n - 1) / 2) * gap * 2.2, -(yard ? lift * 1.7 : lift)];
 }
+function jobsBtn() { const b = $('#jobsbtn'), j = ui.jobs || 'on'; b.textContent = { on: 'Loads', all: 'All', off: 'Off' }[j]; b.classList.toggle('on', j !== 'off'); b.title = { on: 'Showing loads your trucks can haul. Tap for all equipment.', all: 'Showing loads for all equipment. Tap to hide.', off: 'Loads hidden. Tap to show.' }[j]; $('#joblegend').hidden = j === 'off'; }
 function drawTerminals() {
   if (!G) return; const k = ui.k || 1; let h = '';
   for (const n of G.terminals) { const nd = yardSite(n), s = 7 * k; h += `<rect x="${nd.x - s / 2}" y="${nd.y - s / 2}" width="${s}" height="${s}" rx="${1.2 * k}" class="term"/><text x="${nd.x}" y="${nd.y + 13 * k}" font-size="${8.5 * k}" text-anchor="middle" class="termlabel">YARD</text>`; }
@@ -185,7 +186,7 @@ function drawTrucks(force) {
   for (const id in ui.truckEls) if (!ids.has(+id)) { ui.truckEls[id].remove(); delete ui.truckEls[id]; }
   // selected route
   const fid = focusTruckId(), st = fid != null && G.trucks.find(t => t.id === fid);
-  if (RM.ready) rmDraw();
+  drawJobs(force); if (RM.ready) rmDraw();
   ui.gRoute.setAttribute('d', st && st.route ? routeD(st.route, st.route.pos) : '');
   let lane = '';
   if (st && st.job && st.job.loadId && !st.job.loaded) { const L = loadById(st.job.loadId); if (L) lane = routeD(route(L.o, L.d)); }
@@ -221,11 +222,35 @@ function setupMapInput() {
   m.addEventListener('pointerup', up); m.addEventListener('pointercancel', up);
   m.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
 }
+// ---------- available loads on the map ----------
+// Each open load is a dot at its shipper. Shown: freight your fleet can haul (or the selected truck, if one is
+// selected); 'All' shows every equipment type. Green: pays at or above the lane average. Purple: tendered to you.
+function mapJobs() {
+  const fid = focusTruckId(), st = fid != null && G.trucks.find(t => t.id === fid), all = ui.jobs === 'all';
+  const can = st ? L => trailerOk(st, L) : (() => { const eq = new Set(); for (const t of G.trucks) for (const k in CARGO) if (trailerOk(t, { type: k, miles: 0, dropHook: true }) || trailerOk(t, { type: k, miles: 0, dropHook: false })) eq.add(k); return L => eq.has(L.type); })();
+  return G.loads.filter(L => L.status === 'open' && (all || L.contractId || can(L)));
+}
+const jobKind = L => L.contractId ? 'contract' : L.rate >= laneRpm(L) * L.miles ? 'good' : 'low';
+function jobsKey() { return [ui.jobs, focusTruckId(), G.loads.length, (G.loads[G.loads.length - 1] || {}).id, Math.floor(G.t / HOUR)].join(':'); }
+function openJob(L) {
+  const fid = focusTruckId(), st = fid != null && G.trucks.find(t => t.id === fid);
+  if (st && canDispatch(st) && canHaul(st) && trailerOk(st, L) && brokerOk(L) && plan(st, L).ok) bookSheet(st, L); else loadDetail(L);
+}
+function drawJobs(force) {
+  if (!G || !onMap()) return; const now = performance.now();
+  if (!force && now - (ui.jobsAt || 0) < 1000) return; // at most once a second
+  ui.gJobs.style.setProperty('--jk', (ui.k || 1) + 'px'); // dot size tracks zoom via CSS, no rebuild
+  const key = jobsKey(), show = ui.jobs !== 'off'; if (key === ui.jobsKeyS && (!show || ui.gJobs.childElementCount)) return; ui.jobsAt = now; ui.jobsKeyS = key;
+  ui.gJobs.innerHTML = show ? mapJobs().map(L => { const s = siteFor(L, 'o'); return `<circle cx="${s.x.toFixed(2)}" cy="${s.y.toFixed(2)}" class="job ${jobKind(L)}"/>`; }).join('') : '';
+  if (RM.ready) rmJobs(true);
+}
+function jobAt(x, y, rad) { let best = null, bd = rad; if (ui.jobs === 'off') return null; for (const L of mapJobs()) { const s = siteFor(L, 'o'), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = L; } } return best; }
 function tapMap(cx, cy) {
   const p = toMap(cx, cy), k = pxk();
   let bt = null, bd = 16 * k;
   for (const t of G.trucks) { const [ox, oy] = parkedOffset(t, 12, 12), d = Math.hypot(t._x + ox * k - p.x, t._y + oy * k - p.y); if (d < bd) { bd = d; bt = t; } }
   if (bt && !ui.move) { ui.mapFocus = { kind: 'truck', id: bt.id }; renderMapCard(); drawTrucks(true); return; }
+  if (!ui.move) { const L = jobAt(p.x, p.y, 9 * k); if (L) { openJob(L); return; } }
   let bc = null; bd = 18 * k;
   for (const ci of D.cities) { const n = D.nodes[ci], d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; bc = ci; } }
   ui.mapFocus = bc != null ? { kind: 'city', id: bc } : (ui.move ? ui.mapFocus : null); renderMapCard(); drawTrucks(true);
@@ -621,7 +646,9 @@ function boot() {
   document.addEventListener('change', e => { const k = e.target.dataset.set; if (k && G) { G.settings[k] = e.target.checked; save(); } });
   document.addEventListener('pointerover', e => { const el = e.target.closest('[data-hover]'); const L = el && G && G.loads.find(l => l.id === +el.dataset.hover); if ((L || null) !== (ui.hoverLoad || null)) { ui.hoverLoad = L || null; drawTrucks(); } });
   document.addEventListener('keydown', e => { if (!G || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); if (G.speed) setSpeed(0); else setSpeed(G.prevSpeed || 1); } else if (/^[1-5]$/.test(e.key)) setSpeed(+e.key); else if (e.key === 'Escape') { ui.move = null; if (onMap()) { ui.mapFocus = null; renderMapCard(); drawTrucks(true); } else select(null); } else if (e.key === 'm') { ui.tab = onMap() ? (ui.prevTab || 'fleet') : (ui.prevTab = ui.tab, 'map'); showView(); } });
-  $('#fit').onclick = fitMap; $('#zin').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomIn(); const r = map().getBoundingClientRect(); zoomAt(1.5, r.left + r.width / 2, r.top + r.height / 2); }; $('#zout').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomOut(); const r = map().getBoundingClientRect(); zoomAt(1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
+  $('#fit').onclick = fitMap;
+  $('#jobsbtn').onclick = () => { ui.jobs = { on: 'all', all: 'off', off: 'on' }[ui.jobs || 'on']; jobsBtn(); drawJobs(true); };
+  ui.jobs = 'on'; jobsBtn(); $('#zin').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomIn(); const r = map().getBoundingClientRect(); zoomAt(1.5, r.left + r.width / 2, r.top + r.height / 2); }; $('#zout').onclick = () => { if (RM.ready && !$('#rmap').hidden) return RM.map.zoomOut(); const r = map().getBoundingClientRect(); zoomAt(1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
   new ResizeObserver(() => { if (onMap()) applyVB(); }).observe(map());
