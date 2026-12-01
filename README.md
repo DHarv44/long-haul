@@ -2,7 +2,7 @@
 
 A trucking business management game. Start as a leased-on owner-operator, under your own authority, with a small fleet, or with a first-truck loan, and grow from there. It runs as one self-contained HTML file, is designed mobile first, and works offline.
 
-**Play:** open `index.html`, or the GitHub Pages site once it's enabled.
+**Play:** open `index.html`, or host it: `npm start` serves it on `$PORT` (used by Railway).
 
 ## Map
 - **Online in a regular browser:** an OpenStreetMap street map (MapLibre GL 4.7.1 with OpenFreeMap tiles, no API key).
