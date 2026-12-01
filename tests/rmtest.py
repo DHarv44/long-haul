@@ -19,7 +19,7 @@ async def main():
         await pg.goto(''+__import__('pathlib').Path(__file__).resolve().parents[1].joinpath('dist','long-haul.html').as_uri()+''); await pg.wait_for_timeout(500)
         await pg.click('[data-act=sp-view][data-v=new]'); await pg.wait_for_timeout(200)
         await pg.check('input[value=yard]'); await pg.click('[data-act=startgame]'); await pg.wait_for_timeout(300)
-        await pg.click('#speeds button[data-s="4"]'); await pg.wait_for_timeout(2000)
+        await pg.click('#speedbtn'); await pg.click('#speedmenu [data-s="4"]'); await pg.wait_for_timeout(2000)
         await pg.click('#tabs button[data-tab=map]'); await pg.wait_for_timeout(3000)
         print('rm state', await pg.evaluate("document.getElementById('rmap') ? 'present' : 'none'"), 'markers', await pg.locator('.rmtruck').count())
         await pg.screenshot(path='/tmp/v15-rm.png')

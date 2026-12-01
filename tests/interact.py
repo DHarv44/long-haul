@@ -16,9 +16,9 @@ async def main():
         # book first load in list
         n = await pg.locator('[data-act=book]').count(); print('book buttons', n)
         await pg.click('.vcta [data-act=tt]'); await pg.wait_for_timeout(300)
-        await pg.locator('.lbrow:not(.locked)').first.click(); await pg.wait_for_timeout(300); await pg.click('.sheet [data-act=book]'); await pg.wait_for_timeout(300)
+        await pg.locator('.lbrow:not(.locked)').first.click(); await pg.wait_for_timeout(300)  # opens the dispatch review directly
         await pg.click('[data-act=bookgo]'); await pg.wait_for_timeout(400)
-        await pg.click('#speeds button[data-s="4"]'); await pg.wait_for_timeout(3000)
+        await pg.click('#speedbtn'); await pg.click('#speedmenu [data-s="4"]'); await pg.wait_for_timeout(3000)
         await pg.screenshot(path='/tmp/i-2.png')
         # file authority + open terminal via city tap
         await pg.click('#tabs button[data-tab=company]'); await pg.wait_for_timeout(300)

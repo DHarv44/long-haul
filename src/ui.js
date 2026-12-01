@@ -381,10 +381,14 @@ function updateTop() {
   $('#cash').textContent = fm(G.cash); $('#cash').classList.toggle('neg', G.cash < 0);
   $('#co').textContent = G.name;
   const L = local(G.t, D.nodes[G.hq].z);
-  $('#clock').textContent = `${L.mon} ${L.day} · ${fmtAt(G.t).split(' ').slice(1).join(' ')} ${L.tz}`;
+  $('#clock').textContent = `${fmtAt(G.t).split(' ').slice(1).join(' ')} ${L.tz}`;
   const ahead = (G.t - Date.now()) / MIN;
-  $('#ahead').textContent = ahead > 5 ? `${fmtDur(ahead)} ahead of real time` : 'Real time';
-  document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.s === G.speed));
+  $('#ahead').textContent = `${L.mon} ${L.day}` + (ahead > 5 ? ` · +${fmtDur(ahead)}` : '');
+  $('#ahead').title = ahead > 5 ? `${fmtDur(ahead)} ahead of real time` : 'Real time';
+  document.querySelectorAll('#speeds button,#speedmenu button').forEach(b => b.classList.toggle('on', +b.dataset.s === G.speed));
+  const pb2 = $('#playbtn'), paused = !G.speed; pb2.classList.toggle('paused', paused); pb2.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  pb2.innerHTML = paused ? '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z" fill="currentColor"/></svg>';
+  $('#speedbtn').textContent = SPEED_LABEL[G.speed || G.prevSpeed || 1];
   const pb = $('#pausebar'); pb.hidden = !!G.speed || splashOpen();
 }
 // ---------- toasts / modal ----------
@@ -544,11 +548,15 @@ function act(a, ds, el) {
       newGame(name, mode, hq); G.slot = 's' + Date.now().toString(36); ui.newName = null; save(); enterGame();
       return;
     }
-    case 'speed': setSpeed(+ds.s); return;
+    case 'speed': setSpeed(+ds.s); speedMenu(false); return;
+    case 'playpause': setSpeed(G.speed ? 0 : (G.prevSpeed || 1)); return;
+    case 'speedmenu': speedMenu($('#speedmenu').hidden); return;
   }
   ui.dirty = true; renderPanel(); drawTrucks(true);
 }
 
+const SPEED_HINT = ['', '1 game min per real min', '1 game min per second', '10 game min per second', '1 game hour per second', '4 game hours per second'];
+function speedMenu(open) { const m = $('#speedmenu'), b = $('#speedbtn'); m.hidden = !open; b.setAttribute('aria-expanded', open); if (open) { const r = b.getBoundingClientRect(), h = b.closest('header').getBoundingClientRect(); m.style.left = Math.max(6, Math.min(r.left - h.left, h.width - 266)) + 'px'; } }
 function setSpeed(s) { if (!G) return; if (s && !G.speed) ui.acc = 0; if (!s && G.speed) G.prevSpeed = G.speed; G.speed = s; updateTop(); ui.dirty = true; }
 
 // ---------- main loop ----------
@@ -580,7 +588,9 @@ function boot() {
   window.__longhaul = { get G() { return G; }, get D() { return D; }, focus: (x, y, w) => focusOn(x, y, w), route: (a, b) => route(a, b) }; window.__lhIcon = rigIcon; // debug hook for testing
   initData(DATA);
   buildMap(); setupMapInput();
-  $('#speeds').innerHTML = SPEEDS.map((s, i) => `<button data-act="speed" data-s="${i}">${i ? SPEED_LABEL[i] : 'II'}</button>`).join('');
+  $('#speeds').innerHTML = SPEEDS.map((s, i) => i ? `<button data-act="speed" data-s="${i}" title="${SPEED_HINT[i]}">${SPEED_LABEL[i]}</button>` : '').join('');
+  $('#speedmenu').innerHTML = SPEEDS.map((s, i) => i ? `<button role="menuitem" data-act="speed" data-s="${i}">${SPEED_LABEL[i]}<span>${SPEED_HINT[i]}</span></button>` : '').join('');
+  document.addEventListener('pointerdown', e => { if (!$('#speedmenu').hidden && !e.target.closest('#speedmenu,#speedbtn')) speedMenu(false); });
   document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) act(el.dataset.act, el.dataset, el); const tb = e.target.closest('#tabs button'); if (tb) { if (tb.dataset.tab !== 'map') ui.prevTab = tb.dataset.tab; ui.tab = tb.dataset.tab; ui.sel = null; ui.move = null; showView(); drawTrucks(true); } });
   document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.key; if (k) ui.open[k] = e.target.open; }, true);
   document.addEventListener('change', e => { if (e.target.id === 'mkt-at') { ui.marketAt = +e.target.value; renderPanel(); } if (e.target.id === 'lb-origin') { ui.lb.origin = +e.target.value; e.target.blur(); renderPanel(); } });

@@ -24,13 +24,24 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Overpass,"Segoe UI",system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit}
 #app{height:100dvh;display:flex;flex-direction:column}
-header{background:var(--sign);color:var(--signink);display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(12px,env(safe-area-inset-left));border-bottom:3px solid #fff3;box-shadow:inset 0 0 0 2px #ffffff22}
-.sign{display:flex;flex-direction:column;line-height:1.05}.sign b{font-weight:800;letter-spacing:.02em;font-size:18px}.sign span{font-size:12px;opacity:.85}
-.cash{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}.cash.neg,#cash.neg{color:#ffd0c9}
-.clock{display:flex;flex-direction:column;line-height:1.1;font-variant-numeric:tabular-nums}.clock small{font-size:11.5px;opacity:.85}
-#speeds{margin-left:auto;display:flex;border:2px solid #ffffffcc;border-radius:8px;overflow:hidden}
-#speeds button{background:none;border:0;color:#fff;padding:8px 9px;min-height:38px;font-weight:600;font-size:13px;cursor:pointer}
-#speeds button+button{border-left:1px solid #ffffff55}#speeds button.on{background:#fff;color:var(--sign)}
+header{background:var(--bg);color:var(--ink);display:flex;align-items:center;gap:10px;padding:6px max(10px,calc((100% - 1240px)/2));padding-top:max(6px,env(safe-area-inset-top));border-bottom:1px solid var(--line);position:relative}
+.sign{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 6px 4px 0;cursor:pointer;line-height:1.05;text-align:left}
+.sign i{width:26px;height:26px;border-radius:6px;background:var(--sign);color:#fff;display:grid;place-items:center;font:900 13px/1 Overpass,system-ui,sans-serif;font-style:normal;flex:none}
+.sign b{font-weight:800;font-size:14px;letter-spacing:.02em}.sign span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22ch}
+.cash{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;margin-left:auto}.cash.neg,#cash.neg{color:var(--bad)}
+.clock{display:flex;flex-direction:column;line-height:1.15;font-variant-numeric:tabular-nums;font-size:13.5px;font-weight:600}.clock small{font-size:11px;color:var(--muted);font-weight:500}
+#playbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);cursor:pointer;display:grid;place-items:center;flex:none;color:var(--ink)}
+#playbtn svg{width:16px;height:16px}#playbtn.paused{background:var(--warn);border-color:var(--warn);color:#fff}
+#speedbtn{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 10px;min-height:34px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+#speedbtn::after{content:' ▾';color:var(--muted);font-size:11px}
+#speeds{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+#speeds button{background:none;border:0;color:var(--muted);padding:6px 10px;min-height:34px;font-weight:700;font-size:13px;cursor:pointer}
+#speeds button+button{border-left:1px solid var(--line)}#speeds button.on{background:var(--accent);color:#fff}
+#speedmenu{position:absolute;z-index:40;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0004;padding:6px;display:grid;gap:2px;width:260px}
+#speedmenu[hidden]{display:none}
+#speedmenu button{display:flex;justify-content:space-between;gap:16px;background:none;border:0;border-radius:8px;padding:10px 12px;font-weight:700;font-size:14px;cursor:pointer;text-align:left}
+#speedmenu button span{color:var(--muted);font-weight:500;font-size:12.5px}#speedmenu button.on{background:var(--card);color:var(--accent)}
+.mob{display:none}
 main{flex:1;position:relative;min-height:0}
 #view{position:absolute;inset:0;overflow-y:auto;padding:14px max(16px,calc((100% - 1240px)/2)) 60px}
 #mapwrap{position:absolute;inset:0;background:var(--water)}
@@ -263,24 +274,27 @@ table.kv td:first-child{color:var(--muted);width:30%}table.kv td{text-align:left
  #tabs{overflow-x:auto;padding:0}#tabs button{padding:10px 8px;font-size:13.5px;flex:1 0 auto}#tabs .maptab span{display:none}#tabs .maptab{margin-left:0}
  .cols{grid-template-columns:1fr;gap:0}
  #view{padding:12px 12px 60px}
- header{gap:4px 12px;padding:6px 10px}.cash{font-size:19px}.sign b{font-size:16px}
- #speeds{margin-left:0;width:100%}#speeds button{flex:1;padding:6px 2px;min-height:36px}
+ header{gap:8px;padding-left:10px;padding-right:10px}.sign b,.sign span{display:none}.sign{padding:4px 0}
+ #speeds{display:none}.mob{display:block}
  .kpis{grid-template-columns:1fr 1fr}
  .vhero{grid-template-columns:1fr;gap:12px;padding:10px}.vname h1{font-size:32px}.vkpis{grid-template-columns:1fr 1fr}.vgrid{grid-template-columns:1fr}.span2{grid-column:auto}
  .subtabs{top:-12px}.vcta .btn{flex:1}.pager .muted{display:none}
  #legend{display:none}
  #toasts{top:auto;bottom:10px;left:10px;transform:none;width:calc(100% - 20px)}
- body.mapmode #toasts{bottom:auto;top:138px}
+ body.mapmode #toasts{bottom:auto;top:104px}
 }
 </style>
 </head>
 <body>
 <div id="app">
 <header>
- <button class="sign" data-act="menu" title="Main menu"><b>LONG HAUL</b><span id="co"></span></button>
- <div class="cash" id="cash">$0</div>
+ <button class="sign" data-act="menu" title="Main menu" aria-label="Main menu"><i>LH</i><span><b>LONG HAUL</b><span id="co"></span></span></button>
+ <button id="playbtn" data-act="playpause" aria-label="Pause"></button>
  <div class="clock"><span id="clock"></span><small id="ahead"></small></div>
+ <button id="speedbtn" class="mob" data-act="speedmenu" aria-haspopup="true" aria-expanded="false" aria-label="Game speed"></button>
  <div id="speeds" role="group" aria-label="Game speed"></div>
+ <div class="cash" id="cash">$0</div>
+ <div id="speedmenu" role="menu" hidden></div>
 </header>
 <nav id="tabs"><button data-tab="fleet">Fleet</button><button data-tab="loads">Loads</button><button data-tab="drivers">Drivers</button><button data-tab="market">Market</button><button data-tab="company">Company</button><button data-tab="log">Log</button><button data-tab="map" class="maptab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Map</span></button></nav>
 <div id="pausebar" hidden><b>Paused</b> — trucks aren’t moving. <button data-act="resume">Resume</button></div>
