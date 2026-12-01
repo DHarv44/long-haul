@@ -41,8 +41,8 @@ function nowInfo(t) {
   else if (moving) {
     const left = r.total - r.pos;
     now = `${j.loaded ? 'In transit' : t.status === 'bobtail' ? 'Bobtail' : 'Deadhead'} to ${cityLabel(r.to)} · ${mph || vehOf(t).speed} mph · ${Math.round(left)} mi to go`; at = etaFor(t);
-    next = L ? (j.loaded ? (L.dropHook ? 'Drop the loaded trailer at the receiver' : 'Live unload at the receiver') : (at < L.ps ? `Wait for PU appt ${fmtAt(L.ps, L.o)}` : L.dropHook ? 'Drop empty, hook the loaded trailer' : 'Live load at the shipper')) : j.type === 'home' ? 'Driver home time (34 hr)' : 'Available for a load';
-  } else if (j && j.phase === 'wait') { now = 'At the shipper, waiting for the PU appointment'; at = L.ps; next = L.dropHook ? 'Hook the preloaded trailer' : 'Live load'; }
+    next = L ? (j.loaded ? (dropStart(L, at) > at ? `Wait for the receiver to open ${fmtAt(dropStart(L, at), L.d)}` : L.dropHook ? 'Drop the loaded trailer at the receiver' : 'Live unload at the receiver') : (pickupStart(L, at) > at ? `Wait to load ${fmtAt(pickupStart(L, at), L.o)}` : L.dropHook ? 'Drop empty, hook the loaded trailer' : 'Live load at the shipper')) : j.type === 'home' ? 'Driver home time (34 hr)' : 'Available for a load';
+  } else if (j && j.phase === 'wait') { const un = j.what === 'unload'; now = un ? 'At the receiver, waiting for the dock to open · off duty' : `At the shipper, waiting for ${L.dropHook ? 'the trailer' : !isOpen(G.t, D.nodes[L.o].z, L.ph) && nextOpen(G.t, D.nodes[L.o].z, L.ph) >= (j.until ?? L.ps) ? 'the dock to open' : L.sched === 'fcfs' ? 'the pickup window' : 'the appointment'} · off duty`; at = j.until ?? L.ps; next = un ? (L.dropHook ? 'Drop the loaded trailer' : 'Live unload') : L.dropHook ? 'Hook the preloaded trailer' : 'Live load'; }
   else if (j && j.phase === 'work') { now = { load: L && L.dropHook ? 'Dropping empty, hooking loaded trailer' : 'Live loading', unload: L && L.dropHook ? 'Dropping the loaded trailer' : 'Live unloading', shop: 'In shop', home: 'Driver home time' }[j.what]; at = G.t + j.left * MIN; next = j.what === 'load' ? `Haul to ${cityLabel(L.d)}` : j.what === 'unload' ? 'Get paid · truck available' : 'Available for a load'; }
   else return null;
   return { now, next, at, until: at ? (at - G.t) / MIN : 0, place: r ? r.to : t.at };
@@ -77,12 +77,12 @@ function tripTimeline(t) {
   }
   const own = G.authority === 'own', loadMin = dockFor(L);
   let pickEta, dropEta;
-  if (!j.loaded) { pickEta = r ? etaFor(t) : G.t; const startLoad = Math.max(pickEta, L.ps); dropEta = startLoad + (loadMin + estMin(L.miles) + undockFor(L)) * MIN; }
-  else { dropEta = (r ? etaFor(t) : G.t) + undockFor(L) * MIN; }
+  if (!j.loaded) { pickEta = r ? etaFor(t) : G.t; const startLoad = j.phase === 'wait' ? j.until ?? L.ps : j.phase === 'work' ? G.t : pickupStart(L, pickEta); dropEta = dropStart(L, startLoad + (loadMin + estMin(L.miles)) * MIN) + undockFor(L) * MIN; }
+  else { dropEta = (j.phase === 'wait' ? j.until : dropStart(L, r ? etaFor(t) : G.t)) + undockFor(L) * MIN; }
   const buffer = (L.due - dropEta) / MIN;
   const risk = buffer >= 120 ? ['ok', `On time · ${fmtDur(buffer)} to spare`] : buffer >= 0 ? ['tight', `Tight · ${fmtDur(buffer)} to spare`] : ['bad', `At risk · ~${fmtDur(-buffer)} late`];
   const pickState = j.loaded ? 'done' : 'now', dropState = j.loaded ? 'now' : 'next';
-  const pickSub = j.loaded ? `Picked up ${fmtAt(L.pickedAt, L.o)}` : j.phase === 'wait' ? `At shipper · appt ${fmtAt(L.ps, L.o)}` : j.phase === 'work' ? `${L.dropHook ? 'Dropping empty, hooking loaded trailer' : 'Live load'} · ${fmtDur(j.left)} left` : `PU ${fmtAt(L.ps, L.o)}–${fmtAt(L.pe, L.o)} · ETA ${fmtAt(pickEta, L.o)}`;
+  const pickSub = j.loaded ? `Picked up ${fmtAt(L.pickedAt, L.o)}` : j.phase === 'wait' ? `At shipper · loading ${fmtAt(j.until ?? L.ps, L.o)}` : j.phase === 'work' ? `${L.dropHook ? 'Dropping empty, hooking loaded trailer' : 'Live load'} · ${fmtDur(j.left)} left` : `${puTxt(L)} · ETA ${fmtAt(pickEta, L.o)}`;
   const dropSub = j.phase === 'work' && j.loaded ? `${L.dropHook ? 'Dropping loaded trailer' : 'Live unload'} · ${fmtDur(j.left)} left` : `Due ${fmtAt(L.due, L.d)} · ETA ${fmtAt(dropEta, L.d)}`;
   return `<div class="loadhead"><div><b>${esc(L.com)}</b> <span class="muted">· ${TYPES[L.type]} · ${L.dropHook ? (j.powerOnly || (!t.trailer && isTractor(t)) ? 'power only, drop & hook' : 'drop & hook') : 'live load'} · ${(L.lbs / 1000).toFixed(0)}k lbs${L.contractId ? ' · contract' : ''}</span></div><span class="rate">${fm(L.rate * (own ? 1 : G.carrierCut))}</span></div>
     <div class="risk ${risk[0]}">${risk[1]}</div>${nowNext(t)}

@@ -105,6 +105,31 @@ function rush(t, z) {
   const bump = (c, w) => Math.max(0, 1 - Math.abs(h - c) / w);
   return we ? 0.3 * bump(14, 4) : Math.max(bump(7.75, 1.6), bump(17.25, 2));
 }
+// ---------- dock hours ----------
+function genHours(type) { if (Math.random() < (DOCK_24H[type] ?? 0.4)) return { h24: true }; const o = ri(5, 8); return { h24: false, o, c: o + ri(8, 10) }; }
+function isOpen(t, z, hr) { if (!hr || hr.h24) return true; const L = local(t, z); return L.wd !== 'Sat' && L.wd !== 'Sun' && L.h >= hr.o && L.h < hr.c; }
+function nextOpen(t, z, hr) { if (isOpen(t, z, hr)) return t; let x = Math.ceil(t / HOUR) * HOUR; for (let i = 0; i < 24 * 8; i++, x += HOUR) if (isOpen(x, z, hr)) return x; return t; }
+function closeOf(t, z, hr) { if (!hr || hr.h24) return Infinity; let x = Math.floor(t / HOUR) * HOUR; for (let i = 0; i < 26; i++, x += HOUR) if (!isOpen(x, z, hr)) return x; return x; }
+// When loading can start if the truck gets to the shipper at `arr` (no early work-in assumed).
+function pickupStart(L, arr) {
+  if (L.dropHook) return Math.max(arr, L.ps);                                    // preloaded trailer, gate open 24 hrs
+  if (L.sched === 'fcfs') return nextOpen(Math.max(arr, L.ps), D.nodes[L.o].z, L.ph); // first come, first served inside the window
+  return Math.max(arr, L.ps);                                                     // appointment
+}
+// When unloading can start if the truck gets to the receiver at `arr`.
+function dropStart(L, arr) { return nextOpen(arr, D.nodes[L.d].z, L.rh); }
+// Yards sit out on the interstate at the edge of town, not downtown: 7 mi out along the interstate toward one of the
+// nearby cities (US highway if the city has no interstate). Deterministic per city.
+function yardSite(ci) {
+  D.yards = D.yards || {}; if (D.yards[ci]) return D.yards[ci];
+  const outs = D.cities.filter(c => c !== ci).sort((a, b) => cdist(ci, a) - cdist(ci, b)).slice(0, 8).map(c => route(ci, c)).filter(r => r && r.total >= 12);
+  const inter = outs.filter(r => D.edges[r.e[0]].c), pool = inter.length ? inter : outs;
+  if (!pool.length) return (D.yards[ci] = { x: D.nodes[ci].x, y: D.nodes[ci].y, road: '', dir: '', mi: 0 });
+  const r = pool[(ci * 7919) % Math.min(3, pool.length)]; r.pos = 7;
+  const p = routePoint(r), road = D.edges[p.ei].i || '';
+  const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round(Math.atan2(p.y - D.nodes[ci].y, p.x - D.nodes[ci].x) / (Math.PI / 4) + 8) % 8];
+  return (D.yards[ci] = { x: p.x, y: p.y, road, dir, mi: 7 });
+}
 // ---------- money ----------
 function money(cat, amt, note) { // amt: negative = expense
   G.cash += amt;
@@ -171,13 +196,19 @@ function genLoad(o, opts = {}) {
     for (let k = 0; k < ws.length; k++) { x -= ws[k]; if (x <= 0) { d = D.cities[k]; break; } }
   }
   const miles = Math.round(cdist(o, d));
-  const ps = opts.ps || (Math.ceil(G.t / HOUR) + ri(1, 30)) * HOUR; let pe = ps + ri(2, 8) * HOUR;
   const dropHook = !opts.contractId && Math.random() < (cg.dropHook || 0);
-  if (dropHook) pe = ps + ri(18, 36) * HOUR; // preloaded trailer sits ready at the shipper
-  const due = Math.ceil((pe + estMin(miles) * MIN + 3 * HOUR + ri(4, 20) * HOUR) / HOUR) * HOUR;
+  const zo = D.nodes[o].z, zd = D.nodes[d].z, ph = dropHook ? { h24: true } : genHours(type), rh = genHours(type);
+  const sched = dropHook ? 'dh' : opts.contractId || Math.random() < 0.45 ? 'fcfs' : 'appt';
+  const ps = nextOpen(opts.ps || (Math.ceil(G.t / HOUR) + ri(1, 30)) * HOUR, zo, ph); let pe;
+  if (dropHook) pe = ps + ri(18, 36) * HOUR;          // preloaded trailer sits ready at the shipper
+  else if (sched === 'appt') pe = ps + 2 * HOUR;      // appointment: about 2 hrs late and it's a missed appt
+  else pe = Math.max(ps + 2 * HOUR, Math.min(closeOf(ps, zo, ph) - HOUR, ps + ri(4, 10) * HOUR)); // FCFS window, inside dock hours
+  let due = nextOpen(pe + estMin(miles) * MIN + 3 * HOUR + ri(4, 20) * HOUR, zd, rh);
+  if (!rh.h24) due = Math.min(due + ri(1, 3) * HOUR, closeOf(due, zd, rh)); // deliver while the receiver is open
+  due = Math.ceil(due / HOUR) * HOUR;
   const broker = opts.contractId ? null : pick(Object.keys(BROKERS)), bk = broker && BROKERS[broker];
   const rpm = opts.rpm || rpmFor(type, o, miles) * rnd(0.9, 1.1) * (bk ? bk.rate : 1);
-  return { id: uid(), o, d, miles, type, com: pick(cg.items), lbs: ri(geo[3] / 1000, geo[4] / 1000) * 1000, rate: Math.max(geo[5], Math.round(rpm * miles / 5) * 5), ps, pe, due, dropHook, broker, posted: G.t - (opts.age || 0), status: 'open', truckId: null, contractId: opts.contractId || null };
+  return { id: uid(), o, d, miles, type, com: pick(cg.items), lbs: ri(geo[3] / 1000, geo[4] / 1000) * 1000, rate: Math.max(geo[5], Math.round(rpm * miles / 5) * 5), ps, pe, due, dropHook, sched, ph, rh, broker, posted: G.t - (opts.age || 0), status: 'open', truckId: null, contractId: opts.contractId || null };
 }
 function genLoadsHourly() {
   const open = {}; for (const l of G.loads) if (l.status === 'open' && !l.contractId) open[l.o] = (open[l.o] || 0) + 1;
@@ -275,7 +306,11 @@ function stepTruck(t) {
     if (r.pos >= r.total) { t.at = r.to; t.route = null; arrive(t); }
     return;
   }
-  if (j.phase === 'wait') { offMinute(h); t.status = 'waiting'; const L = loadById(j.loadId); if (G.t >= L.ps) { j.phase = 'work'; j.left = dockFor(L); j.what = 'load'; } return; }
+  if (j.phase === 'wait') { // off duty at the dock; a long enough wait counts as the 10-hr break
+    offMinute(h); t.status = 'waiting'; const L = loadById(j.loadId);
+    if (G.t >= (j.until ?? L.ps)) { j.what = j.what === 'unload' ? 'unload' : 'load'; j.phase = 'work'; j.left = j.what === 'unload' ? undockFor(L) : dockFor(L); }
+    return;
+  }
   if (j.phase === 'work') {
     if (j.what === 'home' || j.what === 'shop') offMinute(h); else onDutyMinute(h, false);
     j.left--; t.status = j.what === 'load' ? 'loading' : j.what === 'unload' ? 'unloading' : j.what === 'shop' ? 'shop' : 'hometime';
@@ -299,8 +334,17 @@ function arrive(t) {
     const L = loadById(j.loadId);
     if (!j.loaded) {
       if (G.t > L.pe) { L.latePick = true; }
-      if (G.t < L.ps) { j.phase = 'wait'; } else { j.phase = 'work'; j.what = 'load'; j.left = dockFor(L); }
-    } else { j.phase = 'work'; j.what = 'unload'; j.left = undockFor(L); }
+      let s = pickupStart(L, G.t);
+      // Early for a live load: if the dock is running and has a door, they may work you in.
+      if (s - G.t >= HOUR && !L.dropHook && isOpen(G.t, D.nodes[L.o].z, L.ph) && Math.random() < (L.ph && L.ph.h24 ? 0.5 : 0.25)) {
+        tlog(t, `Worked in early at the shipper in ${cityLabel(L.o)}, ${Math.round((s - G.t) / HOUR)} hr ahead of ${L.sched === 'fcfs' ? 'the window' : 'the appointment'}`, 'good'); s = G.t;
+      }
+      if (s > G.t) { j.phase = 'wait'; j.what = 'load'; j.until = s; } else { j.phase = 'work'; j.what = 'load'; j.left = dockFor(L); }
+    } else {
+      const s = dropStart(L, G.t);
+      if (s > G.t) { j.phase = 'wait'; j.what = 'unload'; j.until = s; tlog(t, `Receiver in ${cityLabel(L.d)} is closed, opens ${Math.round((s - G.t) / HOUR)} hr from now`); }
+      else { j.phase = 'work'; j.what = 'unload'; j.left = undockFor(L); }
+    }
   } else if (j.type === 'home') { j.phase = 'work'; j.what = 'home'; j.left = 2040; }
   else if (j.type === 'shop') { j.phase = 'work'; j.what = 'shop'; j.left = 600; }
   else { finishJob(t); alert(`${t.name} arrived in ${cityLabel(t.at)}`, 'info', t.id); }
@@ -381,17 +425,17 @@ function tripFacts(t, L, p) {
   const share = G.authority === 'own' ? 1 : G.carrierCut, pay = L.rate * share, all = p.dh + L.miles;
   const direct = cdist(t.at, L.d), backtrack = p.dh > 80 && all - direct > p.dh * 1.6;
   const dc = D.nodes[L.d].c, mkt = (OUTBOUND[dc.s] || 1) * Math.min(1.3, Math.sqrt(dc.w));
-  return { pay, allIn: pay / Math.max(1, all), emptyPct: Math.round(p.dh / Math.max(1, all) * 100), days: (p.eta - G.t) / DAY, wait: Math.max(0, L.ps - p.arr) / MIN, backtrack, reload: mkt >= 1.05 ? 'strong' : mkt >= 0.75 ? 'average' : 'weak' };
+  return { pay, allIn: pay / Math.max(1, all), emptyPct: Math.round(p.dh / Math.max(1, all) * 100), days: (p.eta - G.t) / DAY, wait: Math.max(0, (p.start ?? L.ps) - p.arr) / MIN, dwait: Math.max(0, (p.dStart || 0) - (p.dArr || 0)) / MIN, backtrack, reload: mkt >= 1.05 ? 'strong' : mkt >= 0.75 ? 'average' : 'weak' };
 }
 function plan(t, L) { // estimate for booking a load
   const dh = Math.round(cdist(t.at, L.o)), arr = G.t + estMin(dh) * MIN + (dh > 0 ? 0 : 0);
-  const start = Math.max(arr, L.ps), dl = start + dockFor(L) * MIN + estMin(L.miles) * MIN + undockFor(L) * MIN;
   const share = G.authority === 'own' ? 1 : G.carrierCut, dr = driverOf(t);
   const cpm = (dr && !dr.isYou ? dr.cpm : 0) + vehOf(t).maint + fuelPrice(L.o) / t.mpg;
   const net = L.rate * share - cpm * (dh + L.miles);
   let extra = hosDriveLeft(t.hos) / 60 < dh / 50 ? 10 * HOUR : 0; // out of hours before reaching pickup
   if (4200 - t.hos.cycle < (dh + L.miles) / 50 * 60 + 200) extra += 34 * HOUR; // 70-hr cycle runs out en route
-  return { dh, arr: arr + extra, ok: arr + extra <= L.pe, onTime: dl + extra + (dl - G.t) * 0.08 <= L.due, eta: dl + extra, net, hours: (dl - G.t) / HOUR, perHr: net / Math.max(1, (dl - G.t) / HOUR) };
+  const arrX = arr + extra, start = pickupStart(L, arrX), dArr = start + (dockFor(L) + estMin(L.miles)) * MIN, dStart = dropStart(L, dArr), dl = dStart + undockFor(L) * MIN;
+  return { dh, arr: arrX, start, dArr, dStart, ok: arrX <= L.pe, onTime: dl + (dl - G.t) * 0.08 <= L.due, eta: dl, net, hours: (dl - G.t) / HOUR, perHr: net / Math.max(1, (dl - G.t) / HOUR) };
 }
 function book(t, L) {
   if (!canDispatch(t) || L.status !== 'open' || !canBook(t, L)) return false;

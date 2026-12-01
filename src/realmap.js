@@ -95,7 +95,7 @@ function rmDraw(force) {
   const sk = stops.map(s => s.join()).join('|');
   if (sk !== RM.stopKey || force) { RM.stopKey = sk; RM.stops.forEach(x => x.remove()); RM.stops = stops.map(([n, tag]) => new maplibregl.Marker({ element: rmMarker('rmstop', `<i></i><b>${tag} · ${esc(shortCity(n))}</b>`), anchor: 'left', offset: [-7, 0] }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
   const tk = G.terminals.join();
-  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => new maplibregl.Marker({ element: rmMarker('rmterm', '<i></i>YARD') }).setLngLat(ll(D.nodes[n].x, D.nodes[n].y)).addTo(m)); }
+  if (tk !== RM.termKey || force) { RM.termKey = tk; RM.terms.forEach(x => x.remove()); RM.terms = G.terminals.map(n => { const y = yardSite(n); return new maplibregl.Marker({ element: rmMarker('rmterm', `<i></i>YARD${y.road ? ' · ' + esc(y.road) : ''}`) }).setLngLat(ll(y.x, y.y)).addTo(m); }); }
   if (force || Math.random() < 0.03) m.getSource('storms').setData({ type: 'FeatureCollection', features: G.storms.map(s => ({ type: 'Feature', geometry: { type: 'Point', coordinates: ll(s.x, s.y) }, properties: { r: s.r * 3.08 * 1609 } })) });
 }
 function rmClick(e) {

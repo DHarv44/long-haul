@@ -115,6 +115,9 @@ const TRAILERS = {
 // Freight types. weight = share of the national load board; boost(city) scales it by origin.
 // rpm = all-in spot rate (linehaul + fuel surcharge). Van/reefer/flatbed: DAT 7-day broker-to-carrier averages, late Nov 2026.
 // Step deck, box truck, hotshot and auto carrier have no DAT index: estimates within published 2026 dispatch-industry ranges.
+// Share of shippers/receivers that run the dock 24/7. Big DCs and cold storage often do; steel mills, lumber yards,
+// plants, equipment dealers and auto auctions mostly ship day shift, Monday–Friday.
+const DOCK_24H = { van: 0.5, reefer: 0.65, flat: 0.15, step: 0.15, box: 0.2, hotshot: 0.25, cars: 0.1 };
 const CARGO = {
   van: { name: 'Van', dropHook: 0.35, rpm: 3.11, weight: 0.46, miles: [60, 2800], decay: 0.55, lbs: [18000, 44000], minPay: 350, dock: 90, lane: [180, 1300],
     items: ['Paper goods', 'Beverages', 'Retail freight', 'Auto parts', 'Electronics', 'Canned goods', 'Furniture', 'Appliances', 'Pet food', 'Packaging'] },

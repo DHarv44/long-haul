@@ -42,7 +42,7 @@ function lbRow(r, t) {
   return `<button class="lbrow ${r.locked ? 'locked' : ''}" data-act="lbopen" data-l="${L.id}">
     <span class="dho"><b>${dh}</b><small>DH-O</small></span>
     <span class="c-route">${esc(shortCity(L.o))} <span class="arr">→</span> ${esc(shortCity(L.d))}</span>
-    <span class="c-pu">${fmtAt(L.ps, L.o)} <span class="muted">· ${L.dropHook ? 'Drop & hook' : 'Live'}</span></span>
+    <span class="c-pu">${L.dropHook ? fmtAt(L.ps, L.o) : L.sched === 'fcfs' ? 'FCFS ' + fmtAt(L.ps, L.o) : 'Appt ' + fmtAt(L.ps, L.o)} <span class="muted">· ${L.dropHook ? 'Drop & hook' : 'Live'}${L.ph && !L.ph.h24 && !L.dropHook ? ' · days' : ''}</span></span>
     <span class="c-eq">${TYPES[L.type]} · ${isPartial(L.type) ? 'Partial' : 'Full'} · ${(L.lbs / 1000).toFixed(0)}k lbs · ${L.miles.toLocaleString()} mi</span>
     <span class="c-br">${B ? `${esc(B.name)} · CS ${B.cs} · ${B.dtp}d pay` : `<b>Contract</b> · ${esc((contractOf(L) || {}).shipper || 'shipper')}`} · ${ago2((G.t - (L.posted || G.t)) / MIN)} ago</span>
     ${flags.length ? `<span class="c-flags">${flags.join('')}</span>` : ''}
@@ -88,8 +88,8 @@ function loadDetail(L) {
   <table class="pl kv"><tbody>
     <tr><td>Equipment</td><td>${TYPES[L.type]} · ${isPartial(L.type) ? 'Partial' : 'Full'}</td></tr>
     <tr><td>Commodity</td><td>${esc(L.com)}</td></tr>
-    <tr><td>Pickup</td><td>${fmtAt(L.ps, L.o)} – ${fmtAt(L.pe, L.o)} · ${L.dropHook ? 'drop & hook' : 'live load'}</td></tr>
-    <tr><td>Delivery</td><td>by ${fmtAt(L.due, L.d)} · ${L.dropHook ? 'drop' : 'live unload'}</td></tr>
+    <tr><td>Pickup</td><td>${puTxt(L)} · ${L.dropHook ? 'drop & hook' : 'live load'}<br><span class="muted">Shipper ${L.dropHook ? 'yard gate open 24 hrs' : hrsTxt(L.ph)}</span></td></tr>
+    <tr><td>Delivery</td><td>by ${fmtAt(L.due, L.d)} · ${L.dropHook ? 'drop' : 'live unload'}<br><span class="muted">Receiver ${hrsTxt(L.rh)}</span></td></tr>
     ${B ? `<tr><td>Broker</td><td>${esc(B.name)} · credit ${B.cs} · ${B.dtp} days to pay · ${B.detention ? 'pays detention' : 'no detention pay'}${B.newMc ? '' : ' · MC 90+ days only'}</td></tr>` : `<tr><td>Customer</td><td>${esc(K ? K.shipper : 'Direct shipper')} · direct shipper, no broker</td></tr>
     <tr><td>Contract</td><td>${K ? `Dedicated lane: ${K.perWk} loads a week ${esc(shortCity(K.o))} → ${esc(shortCity(K.d))} at ${fm(K.rate)} a load, ${K.weeks} week${K.weeks === 1 ? '' : 's'} left. Tendered to you directly, not posted on the board. A missed load costs ${fm(750)}; miss 3 and they pull the lane.` : 'Contract freight'}</td></tr>`}
     <tr><td>Payment</td><td>${terms}</td></tr>
